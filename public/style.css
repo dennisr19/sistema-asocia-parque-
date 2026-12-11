@@ -197,3 +197,7 @@ dialog.reservation-detail { padding: 0; background: #f6f8f5 }
 @media (max-width: 640px) {
   .reservation-finances { grid-template-columns: 1fr }
 }
+
+.guide-payment-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin-bottom: 1rem }
+.guide-payment-controls label { flex: 1 1 230px; min-width: 0 }
+.guide-payment-controls select { width: 100%; text-overflow: ellipsis }

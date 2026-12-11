@@ -6,6 +6,7 @@ const money = (amount, currency) => new Intl.NumberFormat('es-CR', { style: 'cur
 const date = (value) => value.split('-').reverse().join('/')
 let report
 let action
+let paymentGuide
 let loadId = 0
 
 async function api(path, values) {
@@ -103,6 +104,7 @@ function render() {
 }
 function open(type, title, fields, submit = 'Guardar') {
   action = type
+  paymentGuide = undefined
   $('form-title').textContent = title
   $('fields').innerHTML = fields
   $('form-error').textContent = ''
@@ -188,11 +190,20 @@ function bookingAction(event) {
     open(null,'Historial de pagos',`<p>Reserva #${row.id} · ${esc(row.guide)}</p><ul>${report.payments.filter(item => item.booking_id === row.id).map(item =>
       `<li>${date(item.day)} · ${money(item.amount,item.currency)} · ${esc(item.reference)}</li>`).join('')}</ul>`)
   } else {
-    open('payments','Registrar pago al guía',`${id}<p>Reserva #${row.id} · ${esc(row.guide)}<br>Saldo disponible ${money(balance(row),row.currency)}</p>` +
-      field('Fecha de pago','day',`type="date" value="${report.today}" max="${report.today}"`) +
-      field('Monto','amount',`type="number" min="0.01" max="${balance(row)/100}" step="0.01" value="${(balance(row)/100).toFixed(2)}"`) +
-      field('Referencia o número de recibo','reference'))
+    openGuidePayment(row)
   }
+}
+function openGuidePayment(row, guide) {
+  const due = balance(row)
+  open('payments','Registrar pago al guía',
+    `<input type="hidden" name="booking_id" value="${row.id}">
+    <p><strong>${esc(guide?.name || row.guide)}</strong><br>
+    Reserva #${row.id} · ${esc(row.group_name || row.customer)} · ${date(row.day)}<br>
+    Saldo por pagar: ${money(due,row.currency)}</p>` +
+    field('Fecha de pago','day',`type="date" value="${report.today}" max="${report.today}"`) +
+    field('Monto','amount',`type="number" min="0.01" max="${due/100}" step="0.01" value="${decimal(due)}"`) +
+    field('Referencia o número de recibo','reference'))
+  paymentGuide = guide
 }
 $('bookings').onclick = $('agenda').onclick = bookingAction
 function openPickupEditor(row) {
@@ -290,6 +301,7 @@ $('form').onsubmit = async event => {
   event.preventDefault()
   if (!action || $('save').disabled) return
   const operation = action
+  const returnGuide = paymentGuide
   $('save').disabled = true
   const data = new FormData(event.currentTarget)
   const values = Object.fromEntries(data)
@@ -309,7 +321,9 @@ $('form').onsubmit = async event => {
     $('editor').close()
     $('notice').textContent = 'Cambios guardados.'
     await load().catch(showError)
-    if (operation === 'customer-payment' || operation === 'booking-details') {
+    if (returnGuide) {
+      await guideHistory(returnGuide).catch(showError)
+    } else if (operation === 'customer-payment' || operation === 'booking-details') {
       const row = report.bookings.find(row => String(row.id) === values.booking_id)
       if (row) await openBookingDetail(row).catch(showError)
     }
@@ -576,6 +590,14 @@ async function guideHistory(guide) {
   const result = await api('/api/guide?id=' + guide.id)
   if (!$('editor').open || $('form-title').textContent !== guide.name) return
   const contact = [guide.code,guide.phone,guide.email].filter(Boolean).map(esc).join(' · ')
+  const payable = result.bookings.filter(balance).sort((a,b) => bookingOrder(a,b,report.today))
+  const bookingById = new Map(result.bookings.map(row => [row.id,row]))
+  const bookingLabel = row => `#${row.id} · ${row.group_name || row.customer}`
+  const paymentControls = payable.length ? `<div class="guide-payment-controls">
+      <label>Reserva con saldo<select id="guide-payment-booking">${payable.map(row =>
+        `<option value="${row.id}">${esc(bookingLabel(row))} · ${date(row.day)} · ${money(balance(row),row.currency)}</option>`).join('')}</select></label>
+      <button type="button" id="register-guide-payment">Registrar pago</button>
+    </div>` : '<p class="reservation-contact">Este guía no tiene reservas con saldo pendiente.</p>'
   $('fields').innerHTML = `${contact ? '<p>' + contact + '</p>' : ''}
     <p><strong>Por pagar en todas sus reservas:</strong> ${visualTotals(currencyTotals(result.bookings,balance)).replace('<br>',' · ')}</p>
     <h3>Grupos y reservas</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Reserva y grupo</th><th>Tour</th>
@@ -584,10 +606,17 @@ async function guideHistory(guide) {
       <td>${esc(row.tour)}</td><td>${row.people}</td><td>${money(row.fee,row.currency)}</td>
       <td>${money(row.paid,row.currency)}</td><td>${money(balance(row),row.currency)}</td><td>${stateTag(status(row))}</td></tr>`).join('') ||
       empty(8,'Este guía aún no tiene reservas asignadas.')) + `</tbody></table></div>
-    <h3>Pagos al guía</h3><div class="scroll"><table><thead><tr><th>Fecha de pago</th><th>Reserva</th><th>Tour</th><th>Referencia</th><th>Monto</th></tr></thead><tbody>` +
-    (result.payments.map(row => `<tr><td>${date(row.day)}</td><td>#${row.booking_id}</td><td>${esc(row.tour)}</td>
+    <h3>Pagos al guía</h3>${paymentControls}
+    <div class="scroll"><table><thead><tr><th>Fecha de pago</th><th>Reserva y grupo</th><th>Tour</th><th>Referencia</th><th>Monto</th></tr></thead><tbody>` +
+    (result.payments.map(row => `<tr><td>${date(row.day)}</td><td>${esc(bookingLabel(bookingById.get(row.booking_id)))}</td><td>${esc(row.tour)}</td>
       <td>${esc(row.reference)}</td><td>${money(row.amount,row.currency)}</td></tr>`).join('') || empty(5,'Sin pagos registrados.')) +
     '</tbody></table></div>'
+  if ($('register-guide-payment')) $('register-guide-payment').onclick = () => {
+    const row = bookingById.get(Number($('guide-payment-booking').value))
+    if (!row || !balance(row)) return
+    $('editor').close()
+    openGuidePayment(row, guide)
+  }
 }
 $('guide-search').oninput = () => { if (report) renderDirectory() }
 $('directory').onclick = event => {
