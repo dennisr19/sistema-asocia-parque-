@@ -48,9 +48,17 @@ function status(booking) {
   return booking.paid ? 'Abonado' : 'Pendiente'
 }
 const balance = booking => booking.cancelled ? 0 : booking.fee - booking.paid
+function bookingOrder(a, b, today) {
+  const aPast = a.day < today
+  const bPast = b.day < today
+  if (aPast !== bPast) return Number(aPast) - Number(bPast)
+  const byDate = aPast ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day)
+  return byDate || b.id - a.id
+}
 const visible = () => report.bookings.filter(booking =>
   (!$('status').value || status(booking) === $('status').value) &&
   (!$('guide-filter').value || String(booking.guide_id) === $('guide-filter').value))
+  .sort((a, b) => bookingOrder(a, b, report.today))
 const empty = (columns, message) => `<tr><td class="empty" colspan="${columns}">${message}</td></tr>`
 const monthPayments = () => report.payments.filter(payment => payment.day.startsWith(report.month))
 function render() {
