@@ -23,3 +23,9 @@ El reporte por día cuenta a cada guía una vez por fecha de tour, incluso si ti
 Las reservas se agrupan por fecha del tour. El saldo refleja todos los abonos registrados para cada reserva. Los pagos del mes se agrupan por fecha del pago, aunque el tour pertenezca a otro mes. Los totales monetarios se muestran por moneda.
 
 La base de datos local se crea en `data/parque.sqlite`. Cierra el servidor antes de copiar la carpeta `data` como respaldo. El panel se ejecuta en la computadora donde se inicia, con acceso por la interfaz local.
+
+## Cloudflare
+
+El Worker `sistema-asocia-parque` sirve el mismo panel y guarda sus registros en un Durable Object con SQLite. Para probarlo localmente ejecuta `npx wrangler dev`. Para subirlo de forma privada ejecuta `npx wrangler deploy` con la configuración incluida, que deshabilita `workers.dev` y las URL de vista previa y deja las rutas vacías.
+
+La base de Cloudflare comienza vacía. La base SQLite del equipo y los datos de demostración permanecen en el equipo. Antes de agregar un dominio, configura Cloudflare Access para proteger todo el sitio, incluidas las rutas `/api/*`, con PIN por correo y una política de correos autorizados.
