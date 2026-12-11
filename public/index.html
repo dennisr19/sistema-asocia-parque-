@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es-CR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tours y guías | Asociación del Parque Nacional</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+<header><div><p>Asociación del Parque Nacional</p><h1>Tours y guías</h1></div><button id="new-guide" class="secondary">Nuevo guía</button><button id="new-booking">Nueva reserva</button></header>
+<main>
+  <section class="toolbar" aria-label="Periodo del reporte">
+    <label>Mes del reporte <input id="month" type="month" required></label>
+    <button id="export" class="secondary">Descargar CSV</button>
+  </section>
+  <div id="notice" role="status"></div>
+  <section id="metrics" class="metrics" aria-label="Estadísticas del mes"></section>
+  <section class="panel">
+    <div class="section-title"><h2>Reservas del mes</h2><label>Estado <select id="status"><option value="">Todos</option><option>Pendiente</option><option>Abonado</option><option>Pagado</option><option>Cancelado</option></select></label><label>Guía <select id="guide-filter"><option value="">Todos</option></select></label></div>
+    <div class="scroll"><table><thead><tr><th>Fecha</th><th>Tour y titular</th><th>Personas</th><th>Guía</th><th>Honorarios</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="bookings"></tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h2>Actividad por tour</h2></div>
+    <div class="scroll"><table><thead><tr><th>Tour</th><th>Reservas activas</th><th>Personas reservadas</th><th>Reservas con saldo</th></tr></thead><tbody id="tours"></tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h2>Resumen por guía</h2></div>
+    <div class="scroll"><table><thead><tr><th>Guía</th><th>Moneda</th><th>Reservas pagadas</th><th>Reservas con saldo</th><th>Saldo</th><th>Pagos del mes</th></tr></thead><tbody id="guides"></tbody></table></div>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h2>Pagos efectuados en el mes</h2></div>
+    <div class="scroll"><table><thead><tr><th>Fecha de pago</th><th>Guía</th><th>Reserva</th><th>Tour</th><th>Referencia</th><th>Monto</th></tr></thead><tbody id="payments"></tbody></table></div>
+  </section>
+</main>
+<dialog id="editor"><form id="form"><h2 id="form-title"></h2><div id="fields"></div><p id="form-error" role="alert"></p><div class="actions"><button type="button" class="secondary" id="close">Cerrar</button><button id="save">Guardar</button></div></form></dialog>
+</html>
