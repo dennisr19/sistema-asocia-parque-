@@ -7,12 +7,14 @@ Panel administrativo para la Asociación del Parque Nacional.
 Instala Node.js 22.13 o posterior, ejecuta `npm start` en esta carpeta y abre
 [el panel local](http://127.0.0.1:3000). El sistema funciona sin dependencias externas.
 
-1. Registra a los guías desde **Nuevo guía**.
-2. Crea una reserva con el tour, la fecha, el titular, la cantidad de personas y los honorarios del guía en CRC o USD.
-3. Desde **Abonar**, registra un pago total o parcial con su monto, fecha y referencia. El saldo se actualiza al guardar. Una reserva sin pagos se puede cancelar desde la tabla.
+1. Registra a los guías desde **Nuevo guía**. Busca por nombre o código interno y usa **Asignar grupo** para crear una reserva con el guía preseleccionado. **Ficha e historial** muestra sus grupos, personas, honorarios y pagos de todas las fechas.
+2. En la reserva registra el tour, la fecha, el grupo, el cliente, su precio y los honorarios del guía. Si corresponde, agrega el pago inicial del cliente y el número de pasaporte de cada viajero.
+3. Desde **Pagar al guía** registra los abonos de honorarios. Usa **Ver reserva** para consultar o corregir los datos del cliente y los viajeros, o registrar otro abono del cliente. Cada cuenta tiene su moneda y su propio saldo. Una reserva sin pagos se puede cancelar desde la tabla.
 4. Selecciona un mes en **Reportes** y consulta la actividad por guía, por día o por fecha de pago. Cada vista permite descargar su tabla en CSV.
 
 El **Resumen** de Reportes muestra los indicadores del mes, los tours y guías con más reservas, las fechas con más guías y el seguimiento de cancelaciones y abonos.
+
+**Operación diaria** muestra la agenda de la fecha seleccionada y permite abrir cada reserva. Los números de pasaporte se consultan en el detalle de la reserva y se guardan en la base SQLite local.
 
 El reporte por día cuenta a cada guía una vez por fecha de tour, incluso si tiene varias reservas. Un guía figura como liquidado cuando todas sus reservas del día están pagadas, con abono si ha recibido un pago y aún tiene saldo, o sin pago si todavía no registra abonos. Selecciona una fecha para revisar sus reservas. El reporte por guía usa la misma clasificación para el mes seleccionado.
 

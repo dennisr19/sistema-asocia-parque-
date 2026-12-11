@@ -54,8 +54,11 @@ const visible = () => report.bookings.filter(booking =>
 const empty = (columns, message) => `<tr><td class="empty" colspan="${columns}">${message}</td></tr>`
 const monthPayments = () => report.payments.filter(payment => payment.day.startsWith(report.month))
 function render() {
-  const active = report.bookings.filter(booking => !booking.cancelled)
-  const payments = monthPayments()
+  const selected = $('operation-day').value
+  $('operation-day').value = selected.startsWith(report.month) ? selected :
+    report.today.startsWith(report.month) ? report.today : report.month + '-01'
+  const agenda = report.bookings.filter(row => row.day === $('operation-day').value)
+  const active = agenda.filter(row => !row.cancelled)
   const summary = [
     ['Reservas activas', active.length],
     ['Guías asignados', new Set(active.map(row => row.guide_id)).size],
@@ -64,27 +67,23 @@ function render() {
     ['Reservas con saldo', active.filter(balance).length]
   ]
   $('metrics').innerHTML = summary.map(([label, value]) => `<div class="card"><span>${label}</span><strong>${value}</strong></div>`).join('')
-  const totals = currencyTotals(active, balance)
-  const paid = currencyTotals(payments, row => row.amount)
-  $('balances').innerHTML = currencies.map((currency, index) => `<div class="balance-line"><span>Por pagar · ${currency}</span><strong>${money(totals[index], currency)}</strong></div>`).join('') +
-    currencies.map((currency, index) => `<div class="balance-line"><span>Pagos del mes · ${currency}</span><strong>${money(paid[index], currency)}</strong></div>`).join('')
-  $('directory').innerHTML = report.guides.map(guide => `<tr><td><strong>${esc(guide.name)}</strong></td><td><button class="secondary" data-guide="${guide.id}">Ver reporte</button></td></tr>`).join('') ||
-    empty(2, 'Todavía no hay guías registrados.')
+  $('agenda').innerHTML = agenda.map(row => `<tr><td>#${row.id}</td>
+    <td>${esc(row.tour)}<small>${esc(row.group_name || row.customer)}</small></td><td>${esc(row.guide)}</td>
+    <td>${row.people}</td><td>${money(balance(row),row.currency)}</td><td>${stateTag(status(row))}</td>
+    <td><button class="secondary" data-action="detail" data-id="${row.id}">Ver reserva</button></td></tr>`).join('') ||
+    empty(7, 'No hay tours programados para esta fecha.')
+  renderDirectory()
   $('bookings').innerHTML = visible().map(row => {
     const state = status(row)
-    return `<tr><td>${date(row.day)}</td><td>${esc(row.tour)}<small>#${row.id} · ${esc(row.customer)}</small></td>
+    return `<tr><td>${date(row.day)}</td><td>${esc(row.tour)}<small>#${row.id} · ${esc(row.group_name || row.customer)}</small></td>
       <td>${row.people}</td><td>${esc(row.guide)}</td><td>${money(row.fee, row.currency)}</td><td>${money(balance(row), row.currency)}</td>
       <td><span class="tag ${state.toLowerCase()}">${state}</span></td><td>
-        ${balance(row) ? `<button data-action="payments" data-id="${row.id}">Abonar</button>` : ''}
+        <button class="secondary" data-action="detail" data-id="${row.id}">Ver reserva</button>
+        ${balance(row) ? `<button data-action="payments" data-id="${row.id}">Pagar al guía</button>` : ''}
         ${row.paid ? `<button class="secondary" data-action="history" data-id="${row.id}">Historial</button>` : ''}
-        ${!row.cancelled && !row.paid ? `<button class="secondary" data-action="cancel" data-id="${row.id}">Cancelar</button>` : ''}
+        ${!row.cancelled && !row.paid && !row.customer_paid ? `<button class="secondary" data-action="cancel" data-id="${row.id}">Cancelar</button>` : ''}
       </td></tr>`
   }).join('') || empty(8, 'No hay reservas para esta selección.')
-  const tourRows = [...new Set(active.map(row => row.tour))].sort((a,b) => a.localeCompare(b,'es')).map(tour => {
-    const reservations = active.filter(row => row.tour === tour)
-    return `<tr><td>${esc(tour)}</td><td>${reservations.length}</td><td>${reservations.reduce((sum,row) => sum + row.people,0)}</td><td>${reservations.filter(balance).length}</td></tr>`
-  })
-  $('tours').innerHTML = tourRows.join('') || empty(4, 'No hay tours con reservas activas en este mes.')
   renderReport()
 }
 function open(type, title, fields, submit = 'Guardar') {
@@ -94,31 +93,77 @@ function open(type, title, fields, submit = 'Guardar') {
   $('form-error').textContent = ''
   $('save').textContent = submit
   $('save').hidden = !type
+  $('editor').classList.toggle('wide', type === 'bookings')
   $('editor').showModal()
 }
 const field = (label, name, options = 'maxlength="160"') => `<label>${label}<input name="${name}" required ${options}></label>`
-$('new-guide').onclick = () => open('guides','Nuevo guía',field('Nombre','name'))
-$('new-booking').onclick = () => {
+const optionalField = (label, name, type = 'text', value = '') =>
+  `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" maxlength="160"></label>`
+function openGuideEditor(guide) {
+  open(guide ? 'edit-guide' : 'guides', guide ? 'Editar guía' : 'Nuevo guía',
+    (guide ? `<input type="hidden" name="guide_id" value="${guide.id}">` : '') +
+    field('Nombre completo','name',`maxlength="160" value="${esc(guide?.name || '')}"`) +
+    optionalField('Código interno','code','text',guide?.code) +
+    optionalField('Teléfono','phone','tel',guide?.phone) +
+    optionalField('Correo','email','email',guide?.email))
+}
+$('new-guide').onclick = () => openGuideEditor()
+const currencyField = (label, name) => `<label>${label}<select name="${name}"><option>CRC</option><option>USD</option></select></label>`
+const amountOptions = 'type="number" min="0.01" max="999999999.99" step="0.01"'
+const travelerFields = `<fieldset><legend>Viajeros y pasaportes</legend><div id="traveler-list"></div>
+  <button type="button" class="secondary" id="add-traveler">Agregar viajero</button></fieldset>`
+function configureTravelers(travelers = []) {
+  function addTraveler(person = {}) {
+    $('traveler-list').insertAdjacentHTML('beforeend', `<div class="form-grid traveler">
+      ${field('Nombre del viajero','traveler_name',`maxlength="160" value="${esc(person.name || '')}"`)}
+      ${field('Número de pasaporte','traveler_passport',`maxlength="160" value="${esc(person.passport || '')}"`)}
+      <button type="button" class="secondary remove-traveler">Quitar</button></div>`)
+  }
+  travelers.forEach(addTraveler)
+  $('add-traveler').onclick = () => {
+    addTraveler()
+    $('traveler-list').lastElementChild.querySelector('input').focus()
+  }
+  $('traveler-list').onclick = event => event.target.closest('.remove-traveler')?.closest('.traveler').remove()
+}
+function openBooking(assignedGuide) {
   if (!report) return
   if (!report.guides.length) {
-    open('guides','Registra el primer guía',field('Nombre','name'))
+    openGuideEditor()
     return
   }
-  const day = report.today.startsWith(report.month) ? report.today : report.month + '-01'
-  open('bookings','Nueva reserva',
+  const day = $('operation-day').value || report.today
+  open('bookings',assignedGuide ? 'Asignar grupo al guía' : 'Nueva reserva',
+    `<fieldset><legend>Tour y grupo</legend><div class="form-grid">` +
     field('Tour','tour') + field('Fecha del tour','day',`type="date" value="${day}"`) +
-    field('Titular de la reserva','customer') + field('Personas','people','type="number" min="1" max="999999999" value="1"') +
-    `<label>Guía<select name="guide_id" required><option value="">Selecciona un guía</option>${guideOptions()}</select></label>
-    <label>Moneda<select name="currency"><option>CRC</option><option>USD</option></select></label>` +
-    field('Honorarios del guía','fee','type="number" min="0.01" max="999999999.99" step="0.01"'))
+    (assignedGuide ? field('Nombre o código del grupo','group_name') : optionalField('Nombre o código del grupo','group_name')) +
+    field('Cantidad de personas','people','type="number" min="1" max="999999999" value="1"') +
+    `</div></fieldset><fieldset><legend>Asignación y honorarios del guía</legend><div class="form-grid">
+      <label>Guía<select name="guide_id" required><option value="">Selecciona un guía</option>${guideOptions()}</select></label>` +
+    field('Honorarios del guía','fee',amountOptions) + currencyField('Moneda de honorarios','currency') +
+    `</div></fieldset><fieldset><legend>Cliente y precio</legend><div class="form-grid">` +
+    field('Titular de la reserva','customer') + optionalField('Teléfono del cliente','customer_phone','tel') +
+    optionalField('Correo del cliente','customer_email','email') +
+    `<label>Precio total al cliente<input name="customer_price" ${amountOptions}></label>` +
+    currencyField('Moneda del precio','customer_currency') +
+    `</div></fieldset><fieldset><legend>Pago inicial del cliente (opcional)</legend><div class="form-grid">
+      <label>Monto abonado<input name="customer_amount" ${amountOptions}></label>
+      <label>Fecha del pago<input name="customer_day" type="date" max="${report.today}"></label>` +
+    optionalField('Referencia del pago','customer_reference') +
+    '</div></fieldset>' + travelerFields)
+  if (assignedGuide) $('form').elements.guide_id.value = String(assignedGuide)
+  configureTravelers()
 }
+$('new-booking').onclick = () => openBooking()
 $('close').onclick = () => $('editor').close()
-$('bookings').onclick = event => {
+function bookingAction(event) {
   const button = event.target.closest('button[data-action]')
   if (!button) return
   const row = report.bookings.find(booking => booking.id === Number(button.dataset.id))
   const id = `<input type="hidden" name="booking_id" value="${row.id}">`
-  if (button.dataset.action === 'cancel') {
+  if (button.dataset.action === 'detail') {
+    openBookingDetail(row).catch(showError)
+  } else if (button.dataset.action === 'cancel') {
     open('cancel','Cancelar reserva',`${id}<p>Confirma la cancelación de la reserva #${row.id}.</p>`,'Cancelar reserva')
   } else if (button.dataset.action === 'history') {
     open(null,'Historial de pagos',`<p>Reserva #${row.id} · ${esc(row.guide)}</p><ul>${report.payments.filter(item => item.booking_id === row.id).map(item =>
@@ -130,20 +175,78 @@ $('bookings').onclick = event => {
       field('Referencia o número de recibo','reference'))
   }
 }
+$('bookings').onclick = $('agenda').onclick = bookingAction
+async function openBookingDetail(row) {
+  open(null,`Reserva #${row.id}`,'<p>Cargando la reserva…</p>')
+  $('editor').classList.add('wide')
+  const details = await api('/api/booking?id=' + row.id)
+  if (!$('editor').open || $('form-title').textContent !== `Reserva #${row.id}`) return
+  const price = row.customer_price === null ? 'Sin precio registrado' : money(row.customer_price,row.customer_currency)
+  const due = row.customer_price - row.customer_paid
+  const contact = [row.customer_phone,row.customer_email].filter(Boolean).map(esc).join(' · ')
+  $('fields').innerHTML = `<p><strong>${esc(row.tour)}</strong> · ${date(row.day)} · ${row.people} personas
+      ${row.group_name ? ' · ' + esc(row.group_name) : ''}</p>
+    ${row.cancelled ? '' : '<button type="button" class="secondary" id="edit-booking-details">Editar cliente y viajeros</button>'}
+    <div class="form-grid"><section><h3>Cliente</h3><p>${esc(row.customer)}${contact ? '<br>' + contact : ''}</p>
+    <p>Precio: <strong>${price}</strong>${row.customer_price === null ? '' : `<br>Abonado: ${money(row.customer_paid,row.customer_currency)}
+    <br>Por cobrar: ${money(due,row.customer_currency)}`}</p>
+    ${!row.cancelled && due > 0 ? '<button type="button" id="customer-payment">Registrar abono del cliente</button>' : ''}</section>
+    <section><h3>Guía</h3><p>${esc(row.guide)} · ${stateTag(status(row))}</p>
+    <p>Honorarios: <strong>${money(row.fee,row.currency)}</strong><br>Pagado: ${money(row.paid,row.currency)}
+    <br>Por pagar: ${money(balance(row),row.currency)}</p></section></div>
+    <h3>Pagos del cliente</h3>
+    ${details.payments.length ? '<ul>' + details.payments.map(p => `<li>${date(p.day)} · ${money(p.amount,row.customer_currency)} · ${esc(p.reference)}</li>`).join('') + '</ul>' : '<p>Sin pagos registrados.</p>'}
+    <details><summary>Viajeros y pasaportes (${details.travelers.length})</summary>
+    <ul>${details.travelers.map(person => `<li>${esc(person.name)} · ${esc(person.passport)}</li>`).join('')}</ul></details>`
+  if ($('edit-booking-details')) $('edit-booking-details').onclick = () => {
+    $('editor').close()
+    open('booking-details',`Editar reserva #${row.id}`,`<input type="hidden" name="booking_id" value="${row.id}"><div class="form-grid">` +
+      field('Titular de la reserva','customer',`maxlength="160" value="${esc(row.customer)}"`) +
+      optionalField('Nombre o código del grupo','group_name','text',row.group_name) +
+      optionalField('Teléfono del cliente','customer_phone','tel',row.customer_phone) +
+      optionalField('Correo del cliente','customer_email','email',row.customer_email) +
+      `<label>Precio total al cliente<input name="customer_price" ${amountOptions} value="${row.customer_price === null ? '' : decimal(row.customer_price)}"></label>` +
+      currencyField('Moneda del precio','customer_currency') + '</div>' + travelerFields)
+    $('editor').classList.add('wide')
+    $('form').elements.customer_currency.value = row.customer_currency || row.currency
+    configureTravelers(details.travelers)
+  }
+  if ($('customer-payment')) $('customer-payment').onclick = () => {
+    $('editor').close()
+    open('customer-payment','Registrar abono del cliente',`<input type="hidden" name="booking_id" value="${row.id}">
+      <p>Por cobrar: ${money(due,row.customer_currency)}</p>` +
+      field('Fecha del pago','day',`type="date" value="${report.today}" max="${report.today}"`) +
+      field('Monto','amount',`type="number" min="0.01" step="0.01" max="${due/100}"`) +
+      field('Referencia','reference'))
+  }
+}
 $('form').onsubmit = async event => {
   event.preventDefault()
   if (!action || $('save').disabled) return
+  const operation = action
   $('save').disabled = true
-  const values = Object.fromEntries(new FormData(event.currentTarget))
+  const data = new FormData(event.currentTarget)
+  const values = Object.fromEntries(data)
+  if (operation === 'bookings' || operation === 'booking-details') {
+    const passports = data.getAll('traveler_passport')
+    values.travelers = data.getAll('traveler_name').map((name, index) => ({ name, passport: passports[index] }))
+    delete values.traveler_name
+    delete values.traveler_passport
+  }
   try {
-    await api('/api/' + action, values)
-    if (action === 'bookings') {
+    await api('/api/' + operation, values)
+    if (operation === 'bookings') {
+      $('operation-day').value = values.day
       $('month').value = values.day.slice(0,7)
       location.hash = 'reservas'
     }
     $('editor').close()
     $('notice').textContent = 'Cambios guardados.'
     await load().catch(showError)
+    if (operation === 'customer-payment' || operation === 'booking-details') {
+      const row = report.bookings.find(row => String(row.id) === values.booking_id)
+      if (row) await openBookingDetail(row).catch(showError)
+    }
   } catch (error) {
     $('form-error').textContent = error.message
   } finally {
@@ -162,7 +265,7 @@ const visualTotals = amounts => amounts.map((amount, index) => money(amount, cur
 const stateTag = state => `<span class="tag ${state.toLowerCase()}">${state}</span>`
 
 const pages = {
-  inicio: ['Resumen operativo', 'Consulta la actividad de tours y los honorarios de los guías.'],
+  inicio: ['Operación diaria', 'Revisa los grupos, las asignaciones y el estado de cada reserva del día.'],
   reservas: ['Reservas', 'Registra los tours, asigna guías y controla los pagos.'],
   guias: ['Guías', 'Consulta el directorio de guías de la asociación.'],
   reportes: ['Reportes', 'Consulta pagos, saldos pendientes y actividad por periodo.']
@@ -187,7 +290,7 @@ function route() {
   }
   $('page-title').textContent = pages[current][0]
   $('page-description').textContent = pages[current][1]
-  $('period').hidden = current === 'guias'
+  $('period').hidden = current === 'guias' || current === 'inicio'
   $('month-shortcuts').hidden = current !== 'reportes'
   $('new-booking').hidden = current === 'guias' || current === 'reportes'
   if (report) renderReport()
@@ -348,7 +451,7 @@ function renderReport() {
   }
   $('detail-title').textContent = daily && day ? 'Reservas del ' + date(day) : 'Detalle de reservas del reporte'
   $('detail-body').innerHTML = detail.map(row => `<tr>
-    <td>${date(row.day)}</td><td>#${row.id}</td><td>${esc(row.tour)}</td><td>${esc(row.guide)}</td>
+    <td>${date(row.day)}</td><td>#${row.id}${row.group_name ? '<small>' + esc(row.group_name) + '</small>' : ''}</td><td>${esc(row.tour)}</td><td>${esc(row.guide)}</td>
     <td>${money(row.fee, row.currency)}</td><td>${money(row.paid, row.currency)}</td>
     <td>${money(balance(row), row.currency)}</td><td>${stateTag(status(row))}</td></tr>`).join('') ||
     empty(8, 'No hay reservas para esta selección.')
@@ -370,8 +473,8 @@ function downloadCsv(filename, rows) {
 $('export').onclick = () => {
   if (!report) return
   downloadCsv(`reservas-${report.month}.csv`, [
-    ['Reserva','Fecha','Tour','Titular','Personas','Guía','Moneda','Honorarios','Pagado','Saldo','Estado'],
-    ...visible().map(row => [row.id,row.day,row.tour,row.customer,row.people,row.guide,row.currency,
+    ['Reserva','Fecha','Tour','Grupo','Titular','Personas','Guía','Moneda','Honorarios','Pagado','Saldo','Estado'],
+    ...visible().map(row => [row.id,row.day,row.tour,row.group_name,row.customer,row.people,row.guide,row.currency,
       decimal(row.fee),decimal(row.paid),decimal(balance(row)),status(row)])
   ])
 }
@@ -381,13 +484,53 @@ $('report-export').onclick = () => {
 for (const id of ['report-guide','report-status','report-day','payment-day']) {
   $(id).onchange = () => { if (report) renderReport() }
 }
+function renderDirectory() {
+  const query = $('guide-search').value.trim().toLocaleLowerCase('es')
+  $('directory').innerHTML = report.guides.filter(guide =>
+    `${guide.name} ${guide.code}`.toLocaleLowerCase('es').includes(query)).map(guide =>
+    `<tr><td><strong>${esc(guide.name)}</strong></td><td>${esc(guide.code || '—')}</td>
+    <td>${[guide.phone,guide.email].filter(Boolean).map(esc).join('<br>') || '—'}</td>
+    <td><button data-guide="${guide.id}" data-task="assign">Asignar grupo</button>
+    <button class="secondary" data-guide="${guide.id}" data-task="history">Ficha e historial</button>
+    <button class="secondary" data-guide="${guide.id}" data-task="edit">Editar</button></td></tr>`).join('') ||
+    empty(4, query ? 'No se encontraron guías.' : 'Todavía no hay guías registrados.')
+}
+async function guideHistory(guide) {
+  open(null,guide.name,'<p>Cargando historial…</p>')
+  $('editor').classList.add('wide')
+  const result = await api('/api/guide?id=' + guide.id)
+  if (!$('editor').open || $('form-title').textContent !== guide.name) return
+  const contact = [guide.code,guide.phone,guide.email].filter(Boolean).map(esc).join(' · ')
+  $('fields').innerHTML = `${contact ? '<p>' + contact + '</p>' : ''}
+    <p><strong>Por pagar en todas sus reservas:</strong> ${visualTotals(currencyTotals(result.bookings,balance)).replace('<br>',' · ')}</p>
+    <h3>Grupos y reservas</h3><div class="scroll"><table><thead><tr><th>Fecha</th><th>Reserva y grupo</th><th>Tour</th>
+      <th>Personas</th><th>Honorarios</th><th>Pagado</th><th>Por pagar</th><th>Estado</th></tr></thead><tbody>` +
+    (result.bookings.map(row => `<tr><td>${date(row.day)}</td><td>#${row.id} · ${esc(row.group_name || row.customer)}</td>
+      <td>${esc(row.tour)}</td><td>${row.people}</td><td>${money(row.fee,row.currency)}</td>
+      <td>${money(row.paid,row.currency)}</td><td>${money(balance(row),row.currency)}</td><td>${stateTag(status(row))}</td></tr>`).join('') ||
+      empty(8,'Este guía aún no tiene reservas asignadas.')) + `</tbody></table></div>
+    <h3>Pagos al guía</h3><div class="scroll"><table><thead><tr><th>Fecha de pago</th><th>Reserva</th><th>Tour</th><th>Referencia</th><th>Monto</th></tr></thead><tbody>` +
+    (result.payments.map(row => `<tr><td>${date(row.day)}</td><td>#${row.booking_id}</td><td>${esc(row.tour)}</td>
+      <td>${esc(row.reference)}</td><td>${money(row.amount,row.currency)}</td></tr>`).join('') || empty(5,'Sin pagos registrados.')) +
+    '</tbody></table></div>'
+}
+$('guide-search').oninput = () => { if (report) renderDirectory() }
 $('directory').onclick = event => {
   const button = event.target.closest('button[data-guide]')
   if (!button) return
-  $('report-guide').value = button.dataset.guide
-  $('report-status').value = ''
-  location.hash = 'reportes/guias'
+  const guide = report.guides.find(guide => String(guide.id) === button.dataset.guide)
+  if (button.dataset.task === 'assign') openBooking(guide.id)
+  else if (button.dataset.task === 'edit') openGuideEditor(guide)
+  else guideHistory(guide).catch(showError)
 }
+function selectOperationDay(value) {
+  if (!report || !value) return
+  $('operation-day').value = value
+  if (value.startsWith(report.month)) render()
+  else changeMonth(value.slice(0,7))
+}
+$('operation-day').onchange = () => selectOperationDay($('operation-day').value)
+$('operation-today').onclick = () => { if (report) selectOperationDay(report.today) }
 $('report-body').onclick = event => {
   const button = event.target.closest('button[data-day]')
   if (!button) return

@@ -11,7 +11,7 @@
 <aside class="sidebar">
   <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">AP</span><span>Asociación del<br>Parque Nacional</span></a>
   <nav aria-label="Navegación principal">
-    <a href="#inicio">Resumen</a>
+    <a href="#inicio">Operación diaria</a>
     <a href="#reservas">Reservas</a>
     <a href="#guias">Guías</a>
     <a href="#reportes">Reportes</a>
@@ -37,18 +37,12 @@
   </div>
 
   <section id="view-inicio" class="view">
-    <section id="metrics" class="metrics" aria-label="Estadísticas del mes"></section>
-    <div class="overview">
-      <section class="panel">
-        <div class="section-title"><div><h2>Actividad por tour</h2><p>Reservas activas y personas por tour durante el mes.</p></div></div>
-        <div class="scroll"><table><thead><tr><th>Tour</th><th>Reservas</th><th>Personas</th><th>Con saldo</th></tr></thead><tbody id="tours"></tbody></table></div>
-      </section>
-      <section class="panel">
-        <div class="section-title"><div><h2>Saldo por pagar a guías</h2><p>Honorarios pendientes de las reservas del mes.</p></div></div>
-        <div class="balance-body" id="balances"></div>
-        <div class="panel-footer"><a href="#reportes">Consultar reportes →</a></div>
-      </section>
-    </div>
+    <div class="period"><label for="operation-day">Fecha de operación</label><input id="operation-day" type="date"><button class="secondary" id="operation-today">Hoy</button></div>
+    <section id="metrics" class="metrics" aria-label="Indicadores del día"></section>
+    <section class="panel">
+      <div class="section-title"><div><h2>Agenda de tours</h2><p>Asignaciones y pagos de las reservas de la fecha seleccionada.</p></div></div>
+      <div class="scroll"><table><thead><tr><th>Reserva</th><th>Tour y titular</th><th>Guía</th><th>Personas</th><th>Por pagar</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="agenda"></tbody></table></div>
+    </section>
   </section>
 
   <section id="view-reservas" class="view" hidden>
@@ -61,8 +55,9 @@
 
   <section id="view-guias" class="view" hidden>
     <section class="panel">
-      <div class="section-title"><div><h2>Directorio</h2><p>Guías disponibles para asignar a las reservas.</p></div><button id="new-guide">Nuevo guía</button></div>
-      <div class="scroll"><table><thead><tr><th>Guía</th><th>Acciones</th></tr></thead><tbody id="directory"></tbody></table></div>
+      <div class="section-title"><div><h2>Directorio</h2><p>Busca un guía, consulta su historial o asígnale un grupo.</p></div><button id="new-guide">Nuevo guía</button></div>
+      <div class="filters"><label>Buscar guía <input id="guide-search" type="search" placeholder="Nombre o código"></label></div>
+      <div class="scroll"><table><thead><tr><th>Guía</th><th>Código interno</th><th>Contacto</th><th>Acciones</th></tr></thead><tbody id="directory"></tbody></table></div>
     </section>
   </section>
 
