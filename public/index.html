@@ -1,34 +1,82 @@
 <!doctype html>
 <html lang="es-CR">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tours y guías | Asociación del Parque Nacional</title>
+<title>Gestión de tours | Asociación del Parque Nacional</title>
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
-<header><div><p>Asociación del Parque Nacional</p><h1>Tours y guías</h1></div><button id="new-guide" class="secondary">Nuevo guía</button><button id="new-booking">Nueva reserva</button></header>
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">AP</span><span>Asociación del<br>Parque Nacional</span></a>
+  <nav aria-label="Navegación principal">
+    <a href="#inicio">Resumen</a>
+    <a href="#reservas">Reservas</a>
+    <a href="#guias">Guías</a>
+    <a href="#reportes">Reportes</a>
+  </nav>
+</aside>
 <main>
-  <section class="toolbar" aria-label="Periodo del reporte">
-    <label>Mes del reporte <input id="month" type="month" required></label>
-    <button id="export" class="secondary">Descargar CSV</button>
-  </section>
+  <header class="page-header">
+    <div><p class="eyebrow">Gestión de tours</p><h1 id="page-title">Resumen operativo</h1><p id="page-description"></p></div>
+    <button id="new-booking">Nueva reserva</button>
+  </header>
   <div id="notice" role="status"></div>
-  <section id="metrics" class="metrics" aria-label="Estadísticas del mes"></section>
-  <section class="panel">
-    <div class="section-title"><h2>Reservas del mes</h2><label>Estado <select id="status"><option value="">Todos</option><option>Pendiente</option><option>Abonado</option><option>Pagado</option><option>Cancelado</option></select></label><label>Guía <select id="guide-filter"><option value="">Todos</option></select></label></div>
-    <div class="scroll"><table><thead><tr><th>Fecha</th><th>Tour y titular</th><th>Personas</th><th>Guía</th><th>Honorarios</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="bookings"></tbody></table></div>
+  <div id="period" class="period"><label for="month">Periodo de consulta</label><input id="month" type="month" required></div>
+
+  <section id="view-inicio" class="view">
+    <section id="metrics" class="metrics" aria-label="Estadísticas del mes"></section>
+    <div class="overview">
+      <section class="panel">
+        <div class="section-title"><div><h2>Actividad por tour</h2><p>Reservas activas y personas por tour durante el mes.</p></div></div>
+        <div class="scroll"><table><thead><tr><th>Tour</th><th>Reservas</th><th>Personas</th><th>Con saldo</th></tr></thead><tbody id="tours"></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="section-title"><div><h2>Saldo por pagar a guías</h2><p>Honorarios pendientes de las reservas del mes.</p></div></div>
+        <div class="balance-body" id="balances"></div>
+        <div class="panel-footer"><a href="#reportes">Consultar reportes →</a></div>
+      </section>
+    </div>
   </section>
-  <section class="panel">
-    <div class="section-title"><h2>Actividad por tour</h2></div>
-    <div class="scroll"><table><thead><tr><th>Tour</th><th>Reservas activas</th><th>Personas reservadas</th><th>Reservas con saldo</th></tr></thead><tbody id="tours"></tbody></table></div>
+
+  <section id="view-reservas" class="view" hidden>
+    <section class="panel">
+      <div class="section-title"><div><h2>Reservas del mes</h2><p>Administra los tours y registra los pagos a guías.</p></div><button id="export" class="secondary">Descargar CSV</button></div>
+      <div class="filters"><label>Estado <select id="status"><option value="">Todos</option><option>Pendiente</option><option>Abonado</option><option>Pagado</option><option>Cancelado</option></select></label><label>Guía <select id="guide-filter"><option value="">Todos</option></select></label></div>
+      <div class="scroll"><table><thead><tr><th>Fecha</th><th>Tour y titular</th><th>Personas</th><th>Guía</th><th>Honorarios</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="bookings"></tbody></table></div>
+    </section>
   </section>
-  <section class="panel">
-    <div class="section-title"><h2>Resumen por guía</h2></div>
-    <div class="scroll"><table><thead><tr><th>Guía</th><th>Moneda</th><th>Reservas pagadas</th><th>Reservas con saldo</th><th>Saldo</th><th>Pagos del mes</th></tr></thead><tbody id="guides"></tbody></table></div>
+
+  <section id="view-guias" class="view" hidden>
+    <section class="panel">
+      <div class="section-title"><div><h2>Directorio</h2><p>Guías disponibles para asignar a las reservas.</p></div><button id="new-guide">Nuevo guía</button></div>
+      <div class="scroll"><table><thead><tr><th>Guía</th><th>Acciones</th></tr></thead><tbody id="directory"></tbody></table></div>
+    </section>
   </section>
-  <section class="panel">
-    <div class="section-title"><h2>Pagos efectuados en el mes</h2></div>
-    <div class="scroll"><table><thead><tr><th>Fecha de pago</th><th>Guía</th><th>Reserva</th><th>Tour</th><th>Referencia</th><th>Monto</th></tr></thead><tbody id="payments"></tbody></table></div>
+
+  <section id="view-reportes" class="view" hidden>
+    <nav class="report-nav" aria-label="Tipos de reporte">
+      <a href="#reportes/guias" data-report="guias">Por guía</a>
+      <a href="#reportes/dias" data-report="dias">Por día</a>
+      <a href="#reportes/pagos" data-report="pagos">Pagos realizados</a>
+    </nav>
+    <section class="panel">
+      <div class="section-title"><div><h2 id="report-title"></h2><p id="report-description"></p></div><button id="report-export" class="secondary">Descargar CSV</button></div>
+      <div class="filters" id="report-filters">
+        <label id="report-day-field" hidden>Día <select id="report-day"><option value="">Todo el mes</option></select></label>
+        <label id="payment-day-field" hidden>Fecha de pago <select id="payment-day"><option value="">Todo el mes</option></select></label>
+        <label id="report-guide-field">Guía <select id="report-guide"><option value="">Todos</option></select></label>
+        <label id="report-status-field">Estado <select id="report-status"><option value="">Todos</option><option>Pagado</option><option>Abonado</option><option>Pendiente</option></select></label>
+      </div>
+      <div class="scroll"><table><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
+    </section>
+    <section class="panel" id="report-detail" hidden>
+      <div class="section-title"><div><h2 id="detail-title"></h2><p>Honorarios y estado de pago de cada reserva.</p></div></div>
+      <div class="scroll"><table><thead><tr><th>Fecha del tour</th><th>Reserva</th><th>Tour</th><th>Guía</th><th>Honorarios</th><th>Pagado a la fecha</th><th>Por pagar</th><th>Estado</th></tr></thead><tbody id="detail-body"></tbody></table></div>
+    </section>
   </section>
 </main>
 <dialog id="editor"><form id="form"><h2 id="form-title"></h2><div id="fields"></div><p id="form-error" role="alert"></p><div class="actions"><button type="button" class="secondary" id="close">Cerrar</button><button id="save">Guardar</button></div></form></dialog>
+</body>
 </html>
