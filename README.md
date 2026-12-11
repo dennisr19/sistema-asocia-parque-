@@ -14,7 +14,9 @@ Instala Node.js 22.13 o posterior, ejecuta `npm start` en esta carpeta y abre
 
 El **Resumen** de Reportes muestra los indicadores del mes, los tours y guías con más reservas, las fechas con más guías y el seguimiento de cancelaciones y abonos.
 
-**Operación diaria** muestra la agenda de la fecha seleccionada y permite abrir cada reserva. Los números de pasaporte se consultan en el detalle de la reserva y se guardan en la base SQLite local.
+**Operación diaria** muestra la agenda de la fecha seleccionada. Puedes agregar o corregir el punto de recogida desde su columna o desde el detalle de la reserva. Los números de pasaporte se consultan en el detalle de la reserva y se guardan en la base SQLite local.
+
+El encabezado de Operación diaria usa una versión reducida de la [fotografía aérea de Manuel Antonio](https://commons.wikimedia.org/wiki/File:Manuel_Antonio_CRI_07_2016_7495.jpg) de Mariordo (Mario Roberto Durán Ortiz), disponible bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). El encuadre y el degradado se aplican en la interfaz.
 
 El reporte por día cuenta a cada guía una vez por fecha de tour, incluso si tiene varias reservas. Un guía figura como liquidado cuando todas sus reservas del día están pagadas, con abono si ha recibido un pago y aún tiene saldo, o sin pago si todavía no registra abonos. Selecciona una fecha para revisar sus reservas. El reporte por guía usa la misma clasificación para el mes seleccionado.
 

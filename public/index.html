@@ -18,9 +18,10 @@
   </nav>
 </aside>
 <main>
-  <header class="page-header">
-    <div><p class="eyebrow">Gestión de tours</p><h1 id="page-title">Resumen operativo</h1><p id="page-description"></p></div>
+  <header class="page-header" id="page-header">
+    <div><p class="eyebrow">Gestión de tours</p><time id="hero-date" hidden></time><h1 id="page-title">Operación diaria</h1><p id="page-description"></p></div>
     <button id="new-booking">Nueva reserva</button>
+    <a class="hero-credit" id="hero-credit" href="https://commons.wikimedia.org/wiki/File:Manuel_Antonio_CRI_07_2016_7495.jpg" hidden>Foto de Mariordo</a>
   </header>
   <div id="notice" role="status"></div>
   <div id="period" class="period">
@@ -41,7 +42,7 @@
     <section id="metrics" class="metrics" aria-label="Indicadores del día"></section>
     <section class="panel">
       <div class="section-title"><div><h2>Agenda de tours</h2><p>Asignaciones y pagos de las reservas de la fecha seleccionada.</p></div></div>
-      <div class="scroll"><table><thead><tr><th>Reserva</th><th>Tour y titular</th><th>Guía</th><th>Personas</th><th>Por pagar</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="agenda"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Reserva</th><th>Tour y titular</th><th>Punto de recogida</th><th>Guía</th><th>Personas</th><th>Por pagar</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="agenda"></tbody></table></div>
     </section>
   </section>
 

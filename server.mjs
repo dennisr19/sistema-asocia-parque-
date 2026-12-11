@@ -30,7 +30,7 @@ for (const column of ['code', 'phone', 'email']) {
 }
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS guides_code ON guides(code COLLATE NOCASE) WHERE code <> ''")
 const bookingColumns = new Set(db.prepare('PRAGMA table_info(bookings)').all().map(column => column.name))
-for (const column of ['group_name', 'customer_phone', 'customer_email', 'customer_currency']) {
+for (const column of ['group_name', 'customer_phone', 'customer_email', 'customer_currency', 'pickup_point']) {
   if (!bookingColumns.has(column)) db.exec(`ALTER TABLE bookings ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`)
 }
 if (!bookingColumns.has('customer_price')) db.exec('ALTER TABLE bookings ADD COLUMN customer_price INTEGER')
@@ -57,7 +57,8 @@ const report = db.prepare(`
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/style.css', ['style.css', 'text/css']],
-  ['/app.js', ['app.js', 'text/javascript']]
+  ['/app.js', ['app.js', 'text/javascript']],
+  ['/manuel-antonio.jpg', ['manuel-antonio.jpg', 'image/jpeg']]
 ])
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Costa_Rica' }).format(new Date())
 function requireValue(condition, message) {
@@ -127,10 +128,11 @@ function store(action, input) {
     try {
       const result = db.prepare(`
         INSERT INTO bookings(tour,day,customer,people,guide_id,currency,fee,group_name,
-          customer_phone,customer_email,customer_currency,customer_price) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+          customer_phone,customer_email,customer_currency,customer_price,pickup_point) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).run(label(input.tour, 'tour'), date(input.day), label(input.customer, 'titular'), people, guide,
         input.currency, cents(input.fee), optionalLabel(input.group_name, 'grupo'),
-        optionalLabel(input.customer_phone, 'teléfono del cliente'), email, customerCurrency, customerPrice)
+        optionalLabel(input.customer_phone, 'teléfono del cliente'), email, customerCurrency, customerPrice,
+        optionalLabel(input.pickup_point, 'punto de recogida'))
       const id = Number(result.lastInsertRowid)
       saveTravelers(id, people, input.travelers)
       if (input.customer_amount || input.customer_reference || input.customer_day) {
@@ -151,7 +153,10 @@ function store(action, input) {
       LEFT JOIN payments p ON p.booking_id=b.id WHERE b.id=? GROUP BY b.id
     `).get(id)
     requireValue(booking && !booking.cancelled, 'La reserva no está activa.')
-    if (action === 'booking-details') {
+    if (action === 'pickup') {
+      db.prepare('UPDATE bookings SET pickup_point=? WHERE id=?')
+        .run(optionalLabel(input.pickup_point, 'punto de recogida'), id)
+    } else if (action === 'booking-details') {
       const paid = db.prepare('SELECT COALESCE(SUM(amount),0) AS total FROM customer_payments WHERE booking_id=?').get(id).total
       const price = input.customer_price ? cents(input.customer_price) : null
       requireValue(['CRC','USD'].includes(input.customer_currency), 'Selecciona la moneda del cliente.')
@@ -214,7 +219,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && assets.has(url.pathname)) {
       const [file, type] = assets.get(url.pathname)
-      res.writeHead(200, { 'Content-Type': type + '; charset=utf-8', 'X-Content-Type-Options': 'nosniff' })
+      res.writeHead(200, { 'Content-Type': type.startsWith('image/') ? type : type + '; charset=utf-8', 'X-Content-Type-Options': 'nosniff' })
       res.end(readFileSync(new URL('./public/' + file, import.meta.url)))
       return
     }
@@ -258,7 +263,7 @@ createServer(async (req, res) => {
       })
     }
     const action = url.pathname.slice(5)
-    if (req.method === 'POST' && url.pathname.startsWith('/api/') && ['guides','edit-guide','bookings','booking-details','payments','customer-payment','cancel'].includes(action)) {
+    if (req.method === 'POST' && url.pathname.startsWith('/api/') && ['guides','edit-guide','bookings','booking-details','pickup','payments','customer-payment','cancel'].includes(action)) {
       requireValue(req.headers['content-type'] === 'application/json', 'Formato de datos inválido.')
       store(action, await body(req))
       return send(201, { ok: true })

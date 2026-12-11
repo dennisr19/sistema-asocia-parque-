@@ -57,6 +57,9 @@ function render() {
   const selected = $('operation-day').value
   $('operation-day').value = selected.startsWith(report.month) ? selected :
     report.today.startsWith(report.month) ? report.today : report.month + '-01'
+  $('hero-date').dateTime = $('operation-day').value
+  $('hero-date').textContent = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeZone: 'UTC' })
+    .format(new Date($('operation-day').value))
   const agenda = report.bookings.filter(row => row.day === $('operation-day').value)
   const active = agenda.filter(row => !row.cancelled)
   const summary = [
@@ -68,10 +71,14 @@ function render() {
   ]
   $('metrics').innerHTML = summary.map(([label, value]) => `<div class="card"><span>${label}</span><strong>${value}</strong></div>`).join('')
   $('agenda').innerHTML = agenda.map(row => `<tr><td>#${row.id}</td>
-    <td>${esc(row.tour)}<small>${esc(row.group_name || row.customer)}</small></td><td>${esc(row.guide)}</td>
+    <td>${esc(row.tour)}<small>${esc(row.group_name || row.customer)}</small></td>
+    <td class="pickup-cell">${row.pickup_point ? `<span>${esc(row.pickup_point)}</span>` : '<span class="pickup-empty">Sin definir</span>'}
+      ${row.cancelled ? '' : `<button class="pickup-link" data-action="pickup" data-id="${row.id}"
+        aria-label="${row.pickup_point ? 'Editar' : 'Agregar'} punto de recogida de la reserva ${row.id}">${row.pickup_point ? 'Editar' : 'Agregar'}</button>`}</td>
+    <td>${esc(row.guide)}</td>
     <td>${row.people}</td><td>${money(balance(row),row.currency)}</td><td>${stateTag(status(row))}</td>
     <td><button class="secondary" data-action="detail" data-id="${row.id}">Ver reserva</button></td></tr>`).join('') ||
-    empty(7, 'No hay tours programados para esta fecha.')
+    empty(8, 'No hay tours programados para esta fecha.')
   renderDirectory()
   $('bookings').innerHTML = visible().map(row => {
     const state = status(row)
@@ -138,6 +145,7 @@ function openBooking(assignedGuide) {
     field('Tour','tour') + field('Fecha del tour','day',`type="date" value="${day}"`) +
     (assignedGuide ? field('Nombre o código del grupo','group_name') : optionalField('Nombre o código del grupo','group_name')) +
     field('Cantidad de personas','people','type="number" min="1" max="999999999" value="1"') +
+    optionalField('Punto de recogida','pickup_point') +
     `</div></fieldset><fieldset><legend>Asignación y honorarios del guía</legend><div class="form-grid">
       <label>Guía<select name="guide_id" required><option value="">Selecciona un guía</option>${guideOptions()}</select></label>` +
     field('Honorarios del guía','fee',amountOptions) + currencyField('Moneda de honorarios','currency') +
@@ -163,6 +171,8 @@ function bookingAction(event) {
   const id = `<input type="hidden" name="booking_id" value="${row.id}">`
   if (button.dataset.action === 'detail') {
     openBookingDetail(row).catch(showError)
+  } else if (button.dataset.action === 'pickup') {
+    openPickupEditor(row)
   } else if (button.dataset.action === 'cancel') {
     open('cancel','Cancelar reserva',`${id}<p>Confirma la cancelación de la reserva #${row.id}.</p>`,'Cancelar reserva')
   } else if (button.dataset.action === 'history') {
@@ -176,6 +186,11 @@ function bookingAction(event) {
   }
 }
 $('bookings').onclick = $('agenda').onclick = bookingAction
+function openPickupEditor(row) {
+  open('pickup', 'Punto de recogida', `<input type="hidden" name="booking_id" value="${row.id}">
+    <p>Reserva #${row.id} · ${esc(row.group_name || row.customer)}</p>` +
+    optionalField('Lugar de recogida','pickup_point','text',row.pickup_point))
+}
 async function openBookingDetail(row) {
   open(null,`Reserva #${row.id}`,'<p>Cargando la reserva…</p>')
   $('editor').classList.add('wide')
@@ -186,7 +201,8 @@ async function openBookingDetail(row) {
   const contact = [row.customer_phone,row.customer_email].filter(Boolean).map(esc).join(' · ')
   $('fields').innerHTML = `<p><strong>${esc(row.tour)}</strong> · ${date(row.day)} · ${row.people} personas
       ${row.group_name ? ' · ' + esc(row.group_name) : ''}</p>
-    ${row.cancelled ? '' : '<button type="button" class="secondary" id="edit-booking-details">Editar cliente y viajeros</button>'}
+    <p><strong>Punto de recogida</strong> · ${esc(row.pickup_point || 'Sin definir')}</p>
+    ${row.cancelled ? '' : '<button type="button" class="secondary" id="edit-booking-details">Editar cliente y viajeros</button> <button type="button" class="secondary" id="edit-pickup">Editar recogida</button>'}
     <div class="form-grid"><section><h3>Cliente</h3><p>${esc(row.customer)}${contact ? '<br>' + contact : ''}</p>
     <p>Precio: <strong>${price}</strong>${row.customer_price === null ? '' : `<br>Abonado: ${money(row.customer_paid,row.customer_currency)}
     <br>Por cobrar: ${money(due,row.customer_currency)}`}</p>
@@ -198,6 +214,10 @@ async function openBookingDetail(row) {
     ${details.payments.length ? '<ul>' + details.payments.map(p => `<li>${date(p.day)} · ${money(p.amount,row.customer_currency)} · ${esc(p.reference)}</li>`).join('') + '</ul>' : '<p>Sin pagos registrados.</p>'}
     <details><summary>Viajeros y pasaportes (${details.travelers.length})</summary>
     <ul>${details.travelers.map(person => `<li>${esc(person.name)} · ${esc(person.passport)}</li>`).join('')}</ul></details>`
+  if ($('edit-pickup')) $('edit-pickup').onclick = () => {
+    $('editor').close()
+    openPickupEditor(row)
+  }
   if ($('edit-booking-details')) $('edit-booking-details').onclick = () => {
     $('editor').close()
     open('booking-details',`Editar reserva #${row.id}`,`<input type="hidden" name="booking_id" value="${row.id}"><div class="form-grid">` +
@@ -265,7 +285,7 @@ const visualTotals = amounts => amounts.map((amount, index) => money(amount, cur
 const stateTag = state => `<span class="tag ${state.toLowerCase()}">${state}</span>`
 
 const pages = {
-  inicio: ['Operación diaria', 'Revisa los grupos, las asignaciones y el estado de cada reserva del día.'],
+  inicio: ['Operación diaria', 'Organiza los grupos, las recogidas y los tours de cada día.'],
   reservas: ['Reservas', 'Registra los tours, asigna guías y controla los pagos.'],
   guias: ['Guías', 'Consulta el directorio de guías de la asociación.'],
   reportes: ['Reportes', 'Consulta pagos, saldos pendientes y actividad por periodo.']
@@ -290,6 +310,9 @@ function route() {
   }
   $('page-title').textContent = pages[current][0]
   $('page-description').textContent = pages[current][1]
+  $('page-header').classList.toggle('park-header', current === 'inicio')
+  $('hero-credit').hidden = current !== 'inicio'
+  $('hero-date').hidden = current !== 'inicio'
   $('period').hidden = current === 'guias' || current === 'inicio'
   $('month-shortcuts').hidden = current !== 'reportes'
   $('new-booking').hidden = current === 'guias' || current === 'reportes'
@@ -473,8 +496,8 @@ function downloadCsv(filename, rows) {
 $('export').onclick = () => {
   if (!report) return
   downloadCsv(`reservas-${report.month}.csv`, [
-    ['Reserva','Fecha','Tour','Grupo','Titular','Personas','Guía','Moneda','Honorarios','Pagado','Saldo','Estado'],
-    ...visible().map(row => [row.id,row.day,row.tour,row.group_name,row.customer,row.people,row.guide,row.currency,
+    ['Reserva','Fecha','Tour','Grupo','Titular','Punto de recogida','Personas','Guía','Moneda','Honorarios','Pagado','Saldo','Estado'],
+    ...visible().map(row => [row.id,row.day,row.tour,row.group_name,row.customer,row.pickup_point,row.people,row.guide,row.currency,
       decimal(row.fee),decimal(row.paid),decimal(balance(row)),status(row)])
   ])
 }

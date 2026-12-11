@@ -125,3 +125,41 @@ dialog legend { font-weight: 700; padding: 0 .3rem }
 .traveler button { justify-self: start; margin-top: .4rem }
 dialog summary { cursor: pointer; font-weight: 650 }
 @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr } }
+
+.park-header {
+  position: relative;
+  min-height: 220px;
+  padding: 28px 30px 36px;
+  align-items: flex-end;
+  border: 0;
+  border-radius: 15px;
+  color: #fff;
+  background:
+    linear-gradient(90deg, #102b2b 13%, #102b2bf2 32%, #102b2b45 67%, #102b2b22),
+    url('/manuel-antonio.jpg') right 54% / 80% auto no-repeat #102b2b;
+  box-shadow: 0 8px 22px #193b2c20;
+}
+.park-header .eyebrow { color: #d9eadc; margin-bottom: 6px }
+.park-header h1 { font-size: clamp(2rem, 4.7vw, 3.5rem); line-height: 1.06 }
+.park-header #page-description { color: #f4f8f5; margin: .65rem 0 0 }
+.park-header time { display: inline-block; padding: 3px 9px; margin: 0 0 9px; border: 1px solid #d9eadc80; border-radius: 20px; background: #102b2b55; font-size: .8rem; font-weight: 650 }
+.park-header time:empty { display: none }
+.park-header #new-booking { background: #e6edc9; color: #183327; padding: .65rem .95rem }
+.hero-credit { position: absolute; right: 11px; bottom: 8px; color: white; background: #172c2bbf; border-radius: 4px; padding: 1px 6px; font-size: .72rem }
+.pickup-cell { min-width: 145px; max-width: 255px; overflow-wrap: anywhere }
+.pickup-cell span { display: block }
+.pickup-empty { color: var(--muted) }
+button.pickup-link { background: transparent; color: var(--green); padding: 0; text-decoration: underline; margin: .25rem 0 0 }
+@media (max-width: 650px) {
+  .park-header {
+    padding: 21px 16px 35px;
+    background:
+      linear-gradient(90deg, #102b2bf5, #102b2b78 82%),
+      url('/manuel-antonio.jpg') center / cover no-repeat #102b2b;
+  }
+}
+@media print {
+  .park-header { background: none; box-shadow: none; min-height: auto; padding: 0; color: inherit }
+  .park-header .eyebrow, .park-header #page-description { color: inherit }
+  .hero-credit { display: none }
+}
