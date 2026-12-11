@@ -23,7 +23,18 @@
     <button id="new-booking">Nueva reserva</button>
   </header>
   <div id="notice" role="status"></div>
-  <div id="period" class="period"><label for="month">Periodo de consulta</label><input id="month" type="month" required></div>
+  <div id="period" class="period">
+    <label for="month">Periodo de consulta</label>
+    <div id="month-shortcuts" class="month-shortcuts" hidden>
+      <button type="button" class="secondary" id="current-month">Este mes</button>
+      <button type="button" class="secondary" id="previous-month">Mes pasado</button>
+    </div>
+    <div class="month-selector">
+      <button type="button" class="secondary" id="month-back" aria-label="Mes anterior">‹</button>
+      <input id="month" type="month" required>
+      <button type="button" class="secondary" id="month-forward" aria-label="Mes siguiente">›</button>
+    </div>
+  </div>
 
   <section id="view-inicio" class="view">
     <section id="metrics" class="metrics" aria-label="Estadísticas del mes"></section>
@@ -57,11 +68,35 @@
 
   <section id="view-reportes" class="view" hidden>
     <nav class="report-nav" aria-label="Tipos de reporte">
+      <a href="#reportes" data-report="resumen">Resumen</a>
       <a href="#reportes/guias" data-report="guias">Por guía</a>
       <a href="#reportes/dias" data-report="dias">Por día</a>
       <a href="#reportes/pagos" data-report="pagos">Pagos realizados</a>
     </nav>
-    <section class="panel">
+    <section id="report-overview" aria-label="Resumen del periodo">
+      <div class="report-kpis" id="report-kpis"></div>
+      <div class="report-highlight panel" id="report-highlight" hidden></div>
+      <div class="report-rankings">
+        <section class="panel report-ranking">
+          <div><h2>Tours con más reservas</h2><p>Reservas activas por tour</p></div>
+          <div id="rank-tours"></div>
+        </section>
+        <section class="panel report-ranking">
+          <div><h2>Guías con más reservas</h2><p>Asignaciones activas por guía</p></div>
+          <div id="rank-guides"></div>
+        </section>
+        <section class="panel report-ranking">
+          <div><h2>Días con más guías</h2><p>Guías distintos por fecha de tour</p></div>
+          <div id="rank-days"></div>
+        </section>
+      </div>
+      <section class="panel report-followup" aria-labelledby="followup-title">
+        <h2 id="followup-title">Seguimiento del periodo</h2>
+        <div id="report-followup"></div>
+      </section>
+      <a class="report-all panel" id="report-all" href="#reservas">Ver reservas del periodo <span aria-hidden="true">→</span></a>
+    </section>
+    <section class="panel" id="report-table" hidden>
       <div class="section-title"><div><h2 id="report-title"></h2><p id="report-description"></p></div><button id="report-export" class="secondary">Descargar CSV</button></div>
       <div class="filters" id="report-filters">
         <label id="report-day-field" hidden>Día <select id="report-day"><option value="">Todo el mes</option></select></label>

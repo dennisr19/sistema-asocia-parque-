@@ -21,6 +21,7 @@ async function load() {
   if (id !== loadId) return
   report = data
   $('month').value = report.month
+  updateMonthShortcuts()
   for (const id of ['guide-filter', 'report-guide']) {
     const select = $(id)
     const value = select.value
@@ -167,16 +168,17 @@ const pages = {
   reportes: ['Reportes', 'Consulta pagos, saldos pendientes y actividad por periodo.']
 }
 const reportViews = {
+  resumen: ['Resumen', ''],
   guias: ['Reporte por guía', 'Los pagos y saldos reflejan el estado actual de las reservas del mes seleccionado.'],
   dias: ['Reporte por día', 'Los guías se cuentan una vez por fecha de tour. Los saldos reflejan los abonos registrados a la fecha.'],
   pagos: ['Pagos realizados', 'Movimientos por fecha de pago, incluidos los correspondientes a tours de otros meses.']
 }
-let reportType = 'guias'
+let reportType = 'resumen'
 let reportCsv = []
 function route() {
   const [page, type] = location.hash.slice(1).split('/')
   const current = Object.hasOwn(pages, page) ? page : 'inicio'
-  reportType = Object.hasOwn(reportViews, type) ? type : 'guias'
+  reportType = Object.hasOwn(reportViews, type) ? type : 'resumen'
   for (const key of Object.keys(pages)) {
     $('view-' + key).hidden = current !== key
     const link = document.querySelector(`.sidebar nav a[href="#${key}"]`)
@@ -186,6 +188,7 @@ function route() {
   $('page-title').textContent = pages[current][0]
   $('page-description').textContent = pages[current][1]
   $('period').hidden = current === 'guias'
+  $('month-shortcuts').hidden = current !== 'reportes'
   $('new-booking').hidden = current === 'guias' || current === 'reportes'
   if (report) renderReport()
 }
@@ -212,6 +215,51 @@ function guideGroups(rows) {
     due: currencyTotals(bookings, balance)
   })).sort((a, b) => a.guide.localeCompare(b.guide, 'es'))
 }
+function ranking(groups, score = rows => rows.length) {
+  return [...groups].map(([label, rows]) => ({ label, value: score(rows) }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 3)
+}
+function renderRanking(id, entries, label, format = value => value) {
+  $(id).innerHTML = entries.length ? `<ul class="rank-list">${entries.map(entry => `
+    <li><div class="rank-label"><span>${esc(format(entry.label))}</span><strong>${entry.value} <small>${label(entry.value)}</small></strong></div>
+      <progress aria-label="${esc(format(entry.label))}" value="${entry.value}" max="${entries[0].value}"></progress></li>`).join('')}</ul>` :
+    '<p class="rank-empty">Sin actividad en este periodo.</p>'
+}
+function renderOverview() {
+  const active = report.bookings.filter(row => !row.cancelled)
+  const payments = monthPayments()
+  const tourRanks = ranking(groupBy(active, row => row.tour))
+  const guideRanks = ranking(groupBy(active, row => row.guide_id))
+  const dayRanks = ranking(groupBy(active, row => row.day), rows => new Set(rows.map(row => row.guide_id)).size)
+  const moneyLines = amounts => amounts.map((amount, index) =>
+    `<span>${money(amount, currencies[index])}</span>`).join('')
+  const metrics = [
+    ['Reservas activas', active.length, 'reservas'],
+    ['Guías asignados', new Set(active.map(row => row.guide_id)).size, 'guias'],
+    ['Pagado durante el mes', moneyLines(currencyTotals(payments, row => row.amount)), 'pagos'],
+    ['Por pagar a guías', moneyLines(currencyTotals(active, balance)), 'saldo']
+  ]
+  $('report-kpis').innerHTML = metrics.map(([label, value, key]) =>
+    `<div class="report-kpi panel" data-metric="${key}"><span>${label}</span><strong>${value}</strong></div>`).join('')
+  const settled = active.filter(row => !balance(row)).length
+  $('report-highlight').hidden = !active.length
+  $('report-highlight').innerHTML = active.length ? `<strong>${settled} de ${active.length} reservas activas están liquidadas.</strong>
+    <span>El tour con más reservas es <strong>${esc(tourRanks[0].label)}</strong> (${tourRanks[0].value}).</span>` : ''
+  const reservationLabel = n => n === 1 ? 'reserva' : 'reservas'
+  const guideNames = new Map(report.guides.map(guide => [guide.id, guide.name]))
+  renderRanking('rank-tours', tourRanks, reservationLabel)
+  renderRanking('rank-guides', guideRanks, reservationLabel, id => guideNames.get(id))
+  renderRanking('rank-days', dayRanks, n => n === 1 ? 'guía' : 'guías', date)
+  const followup = [
+    ['Reservas canceladas', report.bookings.filter(row => row.cancelled).length],
+    ['Reservas sin pago', active.filter(row => !row.paid).length],
+    ['Reservas con abono', active.filter(row => row.paid && balance(row)).length],
+    ['Personas reservadas', active.reduce((sum, row) => sum + row.people, 0)]
+  ]
+  $('report-followup').innerHTML = followup.map(([label, value]) => `<div><strong>${value}</strong><span>${label}</span></div>`).join('')
+  $('report-all').innerHTML = `Ver reservas del periodo (${report.bookings.length}) <span aria-hidden="true">→</span>`
+}
 function drawReport(headers, rows, csvHeaders, csvRows) {
   $('report-head').innerHTML = '<tr>' + headers.map(label => `<th scope="col">${label}</th>`).join('') + '</tr>'
   $('report-body').innerHTML = rows.map(row => '<tr>' + row.map(value => `<td>${value}</td>`).join('') + '</tr>').join('') ||
@@ -219,6 +267,7 @@ function drawReport(headers, rows, csvHeaders, csvRows) {
   reportCsv = [csvHeaders, ...csvRows]
 }
 function renderReport() {
+  const overview = reportType === 'resumen'
   const daily = reportType === 'dias'
   const cash = reportType === 'pagos'
   $('report-title').textContent = reportViews[reportType][0]
@@ -226,10 +275,16 @@ function renderReport() {
   $('report-day-field').hidden = !daily
   $('payment-day-field').hidden = !cash
   $('report-status-field').hidden = cash
-  $('report-detail').hidden = cash
+  $('report-overview').hidden = !overview
+  $('report-table').hidden = overview
+  $('report-detail').hidden = cash || overview
   for (const link of document.querySelectorAll('[data-report]')) {
     if (link.dataset.report === reportType) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
+  }
+  if (overview) {
+    renderOverview()
+    return
   }
   const guide = $('report-guide').value
   const state = $('report-status').value
@@ -341,5 +396,25 @@ $('report-body').onclick = event => {
   $('report-day').focus()
 }
 addEventListener('hashchange', route)
+function shiftedMonth(month, offset) {
+  const [year, number] = month.split('-').map(Number)
+  const index = year * 12 + number - 1 + offset
+  return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String(index % 12 + 1).padStart(2, '0')}`
+}
+function updateMonthShortcuts() {
+  const current = report.today.slice(0, 7)
+  $('current-month').setAttribute('aria-pressed', report.month === current)
+  $('previous-month').setAttribute('aria-pressed', report.month === shiftedMonth(current, -1))
+  $('month-back').disabled = report.month <= '0001-01'
+  $('month-forward').disabled = report.month >= '9999-12'
+}
+function changeMonth(month) {
+  $('month').value = month
+  load().catch(showError)
+}
+$('current-month').onclick = () => { if (report) changeMonth(report.today.slice(0, 7)) }
+$('previous-month').onclick = () => { if (report) changeMonth(shiftedMonth(report.today.slice(0, 7), -1)) }
+$('month-back').onclick = () => { if (report) changeMonth(shiftedMonth($('month').value || report.month, -1)) }
+$('month-forward').onclick = () => { if (report) changeMonth(shiftedMonth($('month').value || report.month, 1)) }
 route()
 load().catch(showError)
