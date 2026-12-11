@@ -128,31 +128,31 @@ dialog summary { cursor: pointer; font-weight: 650 }
 
 .park-header {
   position: relative;
-  min-height: 220px;
-  padding: 28px 30px 36px;
+  min-height: 350px;
+  padding: clamp(24px, 4vw, 52px);
   align-items: flex-end;
   border: 0;
   border-radius: 15px;
   color: #fff;
   background:
-    linear-gradient(90deg, #102b2b 13%, #102b2bf2 32%, #102b2b45 67%, #102b2b22),
-    url('/manuel-antonio.jpg') right 54% / 80% auto no-repeat #102b2b;
+    linear-gradient(90deg, #102b2b 12%, #102b2be6 30%, #102b2b12 77%),
+    url('/manuel-antonio.jpg') right 50% / 80% auto no-repeat #102b2b;
   box-shadow: 0 8px 22px #193b2c20;
 }
 .park-header .eyebrow { color: #d9eadc; margin-bottom: 6px }
-.park-header h1 { font-size: clamp(2rem, 4.7vw, 3.5rem); line-height: 1.06 }
+.park-header h1 { font-size: clamp(2.4rem, 6vw, 5rem); line-height: 1.06 }
 .park-header #page-description { color: #f4f8f5; margin: .65rem 0 0 }
 .park-header time { display: inline-block; padding: 3px 9px; margin: 0 0 9px; border: 1px solid #d9eadc80; border-radius: 20px; background: #102b2b55; font-size: .8rem; font-weight: 650 }
 .park-header time:empty { display: none }
 .park-header #new-booking { background: #e6edc9; color: #183327; padding: .65rem .95rem }
-.hero-credit { position: absolute; right: 11px; bottom: 8px; color: white; background: #172c2bbf; border-radius: 4px; padding: 1px 6px; font-size: .72rem }
 .pickup-cell { min-width: 145px; max-width: 255px; overflow-wrap: anywhere }
 .pickup-cell span { display: block }
 .pickup-empty { color: var(--muted) }
 button.pickup-link { background: transparent; color: var(--green); padding: 0; text-decoration: underline; margin: .25rem 0 0 }
 @media (max-width: 650px) {
   .park-header {
-    padding: 21px 16px 35px;
+    min-height: 265px;
+    padding: 22px 19px;
     background:
       linear-gradient(90deg, #102b2bf5, #102b2b78 82%),
       url('/manuel-antonio.jpg') center / cover no-repeat #102b2b;
@@ -161,5 +161,39 @@ button.pickup-link { background: transparent; color: var(--green); padding: 0; t
 @media print {
   .park-header { background: none; box-shadow: none; min-height: auto; padding: 0; color: inherit }
   .park-header .eyebrow, .park-header #page-description { color: inherit }
-  .hero-credit { display: none }
+}
+
+dialog.reservation-detail { padding: 0; background: #f6f8f5 }
+.reservation-detail #form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  max-height: min(88vh, 850px);
+}
+.reservation-detail #form-title, .reservation-detail .actions { margin: 0; padding: 13px clamp(14px, 3vw, 25px); background: white }
+.reservation-detail #form-title { border-bottom: 1px solid var(--line) }
+.reservation-detail .actions { border-top: 1px solid var(--line) }
+.reservation-detail #form-error { margin: 0 20px }
+.reservation-detail #fields { display: grid; gap: 12px; overflow: auto; padding: 15px clamp(12px, 3vw, 25px) }
+.reservation-overview, .reservation-section { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: white; min-width: 0 }
+.reservation-overview { background: #ecf3ed }
+.reservation-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px }
+.reservation-section-heading h3 { margin: 0; font-size: 1rem }
+.reservation-overview .reservation-section-heading h3 { font: 700 1.5rem/1.2 Georgia, serif }
+.reservation-overview .tag.activa { background: #dcece0; color: #285840 }
+.reservation-facts, .reservation-finances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+.reservation-facts { margin: 10px 0 0 }
+.reservation-detail dt { color: var(--muted); font-size: .83rem; font-weight: 600 }
+.reservation-detail dd { margin: 0; font-weight: 650; overflow-wrap: anywhere }
+.reservation-contact { margin: 8px 0; color: var(--muted); overflow-wrap: anywhere }
+.reservation-contact small { display: block }
+.reservation-amounts { margin: 8px 0 }
+.reservation-amounts div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0 }
+.reservation-amounts div:last-child { border-top: 1px solid var(--line); margin-top: 2px; padding-top: 8px }
+.reservation-section details { margin-top: 8px }
+.reservation-section .scroll { margin-top: 8px }
+.reservation-payment-list { padding-left: 0; list-style: none }
+.reservation-payment-list li { padding: 4px 0; overflow-wrap: anywhere }
+.reservation-payment-list span { color: var(--muted); margin-left: 8px }
+@media (max-width: 640px) {
+  .reservation-finances { grid-template-columns: 1fr }
 }

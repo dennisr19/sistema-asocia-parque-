@@ -101,6 +101,7 @@ function open(type, title, fields, submit = 'Guardar') {
   $('save').textContent = submit
   $('save').hidden = !type
   $('editor').classList.toggle('wide', type === 'bookings')
+  $('editor').classList.remove('reservation-detail')
   $('editor').showModal()
 }
 const field = (label, name, options = 'maxlength="160"') => `<label>${label}<input name="${name}" required ${options}></label>`
@@ -193,27 +194,59 @@ function openPickupEditor(row) {
 }
 async function openBookingDetail(row) {
   open(null,`Reserva #${row.id}`,'<p>Cargando la reserva…</p>')
-  $('editor').classList.add('wide')
+  $('editor').classList.add('wide', 'reservation-detail')
   const details = await api('/api/booking?id=' + row.id)
   if (!$('editor').open || $('form-title').textContent !== `Reserva #${row.id}`) return
-  const price = row.customer_price === null ? 'Sin precio registrado' : money(row.customer_price,row.customer_currency)
-  const due = row.customer_price - row.customer_paid
-  const contact = [row.customer_phone,row.customer_email].filter(Boolean).map(esc).join(' · ')
-  $('fields').innerHTML = `<p><strong>${esc(row.tour)}</strong> · ${date(row.day)} · ${row.people} personas
-      ${row.group_name ? ' · ' + esc(row.group_name) : ''}</p>
-    <p><strong>Punto de recogida</strong> · ${esc(row.pickup_point || 'Sin definir')}</p>
-    ${row.cancelled ? '' : '<button type="button" class="secondary" id="edit-booking-details">Editar cliente y viajeros</button> <button type="button" class="secondary" id="edit-pickup">Editar recogida</button>'}
-    <div class="form-grid"><section><h3>Cliente</h3><p>${esc(row.customer)}${contact ? '<br>' + contact : ''}</p>
-    <p>Precio: <strong>${price}</strong>${row.customer_price === null ? '' : `<br>Abonado: ${money(row.customer_paid,row.customer_currency)}
-    <br>Por cobrar: ${money(due,row.customer_currency)}`}</p>
-    ${!row.cancelled && due > 0 ? '<button type="button" id="customer-payment">Registrar abono del cliente</button>' : ''}</section>
-    <section><h3>Guía</h3><p>${esc(row.guide)} · ${stateTag(status(row))}</p>
-    <p>Honorarios: <strong>${money(row.fee,row.currency)}</strong><br>Pagado: ${money(row.paid,row.currency)}
-    <br>Por pagar: ${money(balance(row),row.currency)}</p></section></div>
-    <h3>Pagos del cliente</h3>
-    ${details.payments.length ? '<ul>' + details.payments.map(p => `<li>${date(p.day)} · ${money(p.amount,row.customer_currency)} · ${esc(p.reference)}</li>`).join('') + '</ul>' : '<p>Sin pagos registrados.</p>'}
-    <details><summary>Viajeros y pasaportes (${details.travelers.length})</summary>
-    <ul>${details.travelers.map(person => `<li>${esc(person.name)} · ${esc(person.passport)}</li>`).join('')}</ul></details>`
+  const hasPrice = row.customer_price !== null
+  const due = row.cancelled || !hasPrice ? 0 : row.customer_price - row.customer_paid
+  const clientState = row.cancelled ? 'Cancelado' : !hasPrice ? 'Sin precio' :
+    due === 0 ? 'Pagado' : row.customer_paid ? 'Abonado' : 'Pendiente'
+  const guidePayments = report.payments.filter(payment => payment.booking_id === row.id)
+  const tourDate = new Intl.DateTimeFormat('es-CR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(row.day))
+  $('fields').innerHTML = `
+    <section class="reservation-overview">
+      <div class="reservation-section-heading"><h3>${esc(row.tour)}</h3>${stateTag(row.cancelled ? 'Cancelado' : 'Activa')}</div>
+      <dl class="reservation-facts">
+        <div><dt>Fecha del tour</dt><dd>${tourDate}</dd></div>
+        <div><dt>Grupo</dt><dd>${esc(row.group_name || row.customer)} · ${row.people} personas</dd></div>
+        <div><dt>Guía asignado</dt><dd>${esc(row.guide)}</dd></div>
+        <div><dt>Punto de recogida</dt><dd>${esc(row.pickup_point || 'Sin definir')}
+        ${row.cancelled ? '' : '<button type="button" class="pickup-link" id="edit-pickup">Editar</button>'}</dd></div>
+      </dl>
+    </section>
+    <div class="reservation-finances">
+      <section class="reservation-section">
+        <div class="reservation-section-heading"><h3>Pago del cliente</h3>${stateTag(clientState)}</div>
+        <p class="reservation-contact">${esc(row.customer)}
+          ${[row.customer_phone,row.customer_email].filter(Boolean).map(value => '<small>' + esc(value) + '</small>').join('')}</p>
+        <dl class="reservation-amounts">
+          <div><dt>Precio total</dt><dd>${hasPrice ? money(row.customer_price,row.customer_currency) : 'Sin registrar'}</dd></div>
+          <div><dt>Cobrado</dt><dd>${hasPrice ? money(row.customer_paid,row.customer_currency) : '—'}</dd></div>
+          <div><dt>Por cobrar</dt><dd>${hasPrice ? money(due,row.customer_currency) : '—'}</dd></div>
+        </dl>
+        ${due > 0 ? '<button type="button" id="customer-payment">Registrar abono</button>' : ''}
+        ${paymentHistory(details.payments,row.customer_currency)}
+      </section>
+      <section class="reservation-section">
+        <div class="reservation-section-heading"><h3>Pago al guía</h3>${stateTag(status(row))}</div>
+        <p class="reservation-contact">${esc(row.guide)}</p>
+        <dl class="reservation-amounts">
+          <div><dt>Honorarios</dt><dd>${money(row.fee,row.currency)}</dd></div>
+          <div><dt>Pagado</dt><dd>${money(row.paid,row.currency)}</dd></div>
+          <div><dt>Por pagar</dt><dd>${money(balance(row),row.currency)}</dd></div>
+        </dl>
+        ${paymentHistory(guidePayments,row.currency)}
+      </section>
+    </div>
+    <section class="reservation-section">
+      <div class="reservation-section-heading"><h3>Viajeros y pasaportes</h3>
+        ${row.cancelled ? '' : '<button type="button" class="secondary" id="edit-booking-details">Editar cliente y viajeros</button>'}
+      </div>
+      <p class="reservation-contact">${details.travelers.length} de ${row.people} viajeros con pasaporte registrado</p>
+      ${details.travelers.length ? `<details><summary>Ver pasaportes</summary><div class="scroll">
+        <table><thead><tr><th>Viajero</th><th>Número de pasaporte</th></tr></thead><tbody>${details.travelers.map(person =>
+          `<tr><td>${esc(person.name)}</td><td>${esc(person.passport)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    </section>`
   if ($('edit-pickup')) $('edit-pickup').onclick = () => {
     $('editor').close()
     openPickupEditor(row)
@@ -239,6 +272,11 @@ async function openBookingDetail(row) {
       field('Monto','amount',`type="number" min="0.01" step="0.01" max="${due/100}"`) +
       field('Referencia','reference'))
   }
+}
+function paymentHistory(payments, currency) {
+  if (!payments.length) return '<p class="reservation-contact">Sin pagos registrados.</p>'
+  return `<details><summary>Historial de pagos (${payments.length})</summary><ul class="reservation-payment-list">${payments.map(payment =>
+    `<li><strong>${money(payment.amount,currency)}</strong><span>${date(payment.day)} · ${esc(payment.reference)}</span></li>`).join('')}</ul></details>`
 }
 $('form').onsubmit = async event => {
   event.preventDefault()
@@ -282,7 +320,7 @@ const decimal = amount => (amount / 100).toFixed(2)
 const currencyTotals = (rows, amount) => currencies.map(currency =>
   rows.reduce((sum, row) => sum + (row.currency === currency ? amount(row) : 0), 0))
 const visualTotals = amounts => amounts.map((amount, index) => money(amount, currencies[index])).join('<br>')
-const stateTag = state => `<span class="tag ${state.toLowerCase()}">${state}</span>`
+const stateTag = state => `<span class="tag ${state.split(' ')[0].toLowerCase()}">${state}</span>`
 
 const pages = {
   inicio: ['Operación diaria', 'Organiza los grupos, las recogidas y los tours de cada día.'],
@@ -292,12 +330,18 @@ const pages = {
 }
 const reportViews = {
   resumen: ['Resumen', ''],
-  guias: ['Reporte por guía', 'Los pagos y saldos reflejan el estado actual de las reservas del mes seleccionado.'],
+  guias: ['Reporte por guía', 'Saldo pendiente de las reservas del periodo seleccionado.'],
   dias: ['Reporte por día', 'Los guías se cuentan una vez por fecha de tour. Los saldos reflejan los abonos registrados a la fecha.'],
   pagos: ['Pagos realizados', 'Movimientos por fecha de pago, incluidos los correspondientes a tours de otros meses.']
 }
 let reportType = 'resumen'
 let reportCsv = []
+const costaRicaHour = new Intl.DateTimeFormat('es-CR', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Costa_Rica' })
+function updateGreeting() {
+  if ($('view-inicio').hidden) return
+  const hour = Number(costaRicaHour.format(new Date()))
+  $('page-title').textContent = hour < 5 || hour >= 18 ? 'Buenas noches' : hour < 12 ? 'Buenos días' : 'Buenas tardes'
+}
 function route() {
   const [page, type] = location.hash.slice(1).split('/')
   const current = Object.hasOwn(pages, page) ? page : 'inicio'
@@ -311,8 +355,8 @@ function route() {
   $('page-title').textContent = pages[current][0]
   $('page-description').textContent = pages[current][1]
   $('page-header').classList.toggle('park-header', current === 'inicio')
-  $('hero-credit').hidden = current !== 'inicio'
   $('hero-date').hidden = current !== 'inicio'
+  updateGreeting()
   $('period').hidden = current === 'guias' || current === 'inicio'
   $('month-shortcuts').hidden = current !== 'reportes'
   $('new-booking').hidden = current === 'guias' || current === 'reportes'
@@ -337,7 +381,6 @@ function guideGroups(rows) {
     guide: bookings[0].guide,
     state: groupStatus(bookings),
     bookings,
-    paid: currencyTotals(bookings, row => row.paid),
     due: currencyTotals(bookings, balance)
   })).sort((a, b) => a.guide.localeCompare(b.guide, 'es'))
 }
@@ -400,10 +443,11 @@ function renderReport() {
   $('report-description').textContent = reportViews[reportType][1]
   $('report-day-field').hidden = !daily
   $('payment-day-field').hidden = !cash
-  $('report-status-field').hidden = cash
+  $('report-status-field').hidden = !daily
+  $('guide-payment-field').hidden = reportType !== 'guias'
   $('report-overview').hidden = !overview
   $('report-table').hidden = overview
-  $('report-detail').hidden = cash || overview
+  $('report-detail').hidden = !daily
   for (const link of document.querySelectorAll('[data-report]')) {
     if (link.dataset.report === reportType) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
@@ -428,51 +472,50 @@ function renderReport() {
     return
   }
   const bookings = report.bookings.filter(row => !row.cancelled && matchesGuide(row) && (!daily || !day || row.day === day))
-  const moneyHeaders = ['Pagado CRC', 'Pagado USD', 'Por pagar CRC', 'Por pagar USD']
-  let detail
-  if (daily) {
-    const daySummaries = [...groupBy(bookings, row => row.day)].map(([day, rows]) => {
-      const groups = guideGroups(rows).filter(group => !state || group.state === state)
-      const included = groups.flatMap(group => group.bookings)
-      return {
-        day, groups, included,
-        paid: currencyTotals(included, row => row.paid),
-        due: currencyTotals(included, balance)
-      }
-    }).filter(entry => entry.groups.length)
-    const states = ['Pagado', 'Abonado', 'Pendiente']
-    const names = (entry, state) => entry.groups.filter(group => group.state === state).map(group => group.guide)
+  if (!daily) {
+    const filter = $('guide-payment').value
+    const groups = guideGroups(bookings).map(group => ({ ...group, pending: group.due.some(Boolean) }))
+      .filter(group => !filter || group.pending === (filter === 'pending'))
+    const paymentState = group => group.pending ? 'Pendiente de pago' : 'Pagado'
     drawReport(
-      ['Fecha del tour', 'Guías', 'Guías liquidados', 'Guías con abono', 'Guías sin pago', 'Pagado a la fecha', 'Por pagar'],
-      daySummaries.map(entry => [
-        `<button class="secondary" data-day="${entry.day}">${date(entry.day)}</button>`, entry.groups.length,
-        ...states.map(state => names(entry, state).map(esc).join('<br>') || '—'),
-        visualTotals(entry.paid), visualTotals(entry.due)
-      ]),
-      ['Fecha del tour', 'Total de guías', 'Guías liquidados', 'Guías con abono', 'Guías sin pago', ...moneyHeaders],
-      daySummaries.map(entry => [
-        entry.day, entry.groups.length, ...states.map(state => names(entry, state).join(' / ')),
-        ...entry.paid.map(decimal), ...entry.due.map(decimal)
-      ])
-    )
-    detail = daySummaries.flatMap(entry => entry.included)
-  } else {
-    const groups = guideGroups(bookings).filter(group => !state || group.state === state)
-    drawReport(
-      ['Guía', 'Reservas', 'Liquidadas', 'Con saldo', 'Pagado a la fecha', 'Por pagar', 'Estado'],
+      ['Guía', 'Monto a pagar', 'Estado de pago'],
       groups.map(group => [
-        `<strong>${esc(group.guide)}</strong>`, group.bookings.length, group.bookings.filter(row => !balance(row)).length,
-        group.bookings.filter(balance).length, visualTotals(group.paid), visualTotals(group.due), stateTag(group.state)
+        `<strong>${esc(group.guide)}</strong>`,
+        group.due.map((amount, index) => amount ? money(amount, currencies[index]) : '').filter(Boolean).join('<br>') || '0',
+        stateTag(paymentState(group))
       ]),
-      ['Guía', 'Reservas', 'Liquidadas', 'Con saldo', ...moneyHeaders, 'Estado'],
-      groups.map(group => [
-        group.guide, group.bookings.length, group.bookings.filter(row => !balance(row)).length,
-        group.bookings.filter(balance).length, ...group.paid.map(decimal), ...group.due.map(decimal), group.state
-      ])
+      ['Guía', 'Monto a pagar CRC', 'Monto a pagar USD', 'Estado de pago'],
+      groups.map(group => [group.guide, ...group.due.map(decimal), paymentState(group)])
     )
-    detail = groups.flatMap(group => group.bookings)
+    return
   }
-  $('detail-title').textContent = daily && day ? 'Reservas del ' + date(day) : 'Detalle de reservas del reporte'
+  const moneyHeaders = ['Pagado CRC', 'Pagado USD', 'Por pagar CRC', 'Por pagar USD']
+  const daySummaries = [...groupBy(bookings, row => row.day)].map(([day, rows]) => {
+    const groups = guideGroups(rows).filter(group => !state || group.state === state)
+    const included = groups.flatMap(group => group.bookings)
+    return {
+      day, groups, included,
+      paid: currencyTotals(included, row => row.paid),
+      due: currencyTotals(included, balance)
+    }
+  }).filter(entry => entry.groups.length)
+  const states = ['Pagado', 'Abonado', 'Pendiente']
+  const names = (entry, state) => entry.groups.filter(group => group.state === state).map(group => group.guide)
+  drawReport(
+    ['Fecha del tour', 'Guías', 'Guías liquidados', 'Guías con abono', 'Guías sin pago', 'Pagado a la fecha', 'Por pagar'],
+    daySummaries.map(entry => [
+      `<button class="secondary" data-day="${entry.day}">${date(entry.day)}</button>`, entry.groups.length,
+      ...states.map(state => names(entry, state).map(esc).join('<br>') || '—'),
+      visualTotals(entry.paid), visualTotals(entry.due)
+    ]),
+    ['Fecha del tour', 'Total de guías', 'Guías liquidados', 'Guías con abono', 'Guías sin pago', ...moneyHeaders],
+    daySummaries.map(entry => [
+      entry.day, entry.groups.length, ...states.map(state => names(entry, state).join(' / ')),
+      ...entry.paid.map(decimal), ...entry.due.map(decimal)
+    ])
+  )
+  const detail = daySummaries.flatMap(entry => entry.included)
+  $('detail-title').textContent = day ? 'Reservas del ' + date(day) : 'Detalle de reservas del reporte'
   $('detail-body').innerHTML = detail.map(row => `<tr>
     <td>${date(row.day)}</td><td>#${row.id}${row.group_name ? '<small>' + esc(row.group_name) + '</small>' : ''}</td><td>${esc(row.tour)}</td><td>${esc(row.guide)}</td>
     <td>${money(row.fee, row.currency)}</td><td>${money(row.paid, row.currency)}</td>
@@ -504,7 +547,7 @@ $('export').onclick = () => {
 $('report-export').onclick = () => {
   if (report) downloadCsv(`reporte-${reportType}-${report.month}.csv`, reportCsv)
 }
-for (const id of ['report-guide','report-status','report-day','payment-day']) {
+for (const id of ['report-guide','report-status','report-day','payment-day','guide-payment']) {
   $(id).onchange = () => { if (report) renderReport() }
 }
 function renderDirectory() {
@@ -583,4 +626,5 @@ $('previous-month').onclick = () => { if (report) changeMonth(shiftedMonth(repor
 $('month-back').onclick = () => { if (report) changeMonth(shiftedMonth($('month').value || report.month, -1)) }
 $('month-forward').onclick = () => { if (report) changeMonth(shiftedMonth($('month').value || report.month, 1)) }
 route()
+setInterval(updateGreeting, 60_000)
 load().catch(showError)
