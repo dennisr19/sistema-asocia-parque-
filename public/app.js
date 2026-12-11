@@ -323,7 +323,7 @@ const visualTotals = amounts => amounts.map((amount, index) => money(amount, cur
 const stateTag = state => `<span class="tag ${state.split(' ')[0].toLowerCase()}">${state}</span>`
 
 const pages = {
-  inicio: ['Operación diaria', 'Organiza los grupos, las recogidas y los tours de cada día.'],
+  inicio: ['Operación diaria', ''],
   reservas: ['Reservas', 'Registra los tours, asigna guías y controla los pagos.'],
   guias: ['Guías', 'Consulta el directorio de guías de la asociación.'],
   reportes: ['Reportes', 'Consulta pagos, saldos pendientes y actividad por periodo.']
@@ -354,6 +354,7 @@ function route() {
   }
   $('page-title').textContent = pages[current][0]
   $('page-description').textContent = pages[current][1]
+  $('page-description').hidden = !pages[current][1]
   $('page-header').classList.toggle('park-header', current === 'inicio')
   $('hero-date').hidden = current !== 'inicio'
   updateGreeting()
