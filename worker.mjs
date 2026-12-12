@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { createApi } from './api.mjs'
+import { checkAccess } from './access.mjs'
 
 export class ParkDatabase extends DurableObject {
   constructor(ctx, env) {
@@ -26,10 +27,19 @@ export class ParkDatabase extends DurableObject {
 }
 
 export default {
-  fetch(request, env) {
+  async fetch(request, env) {
+    const status = await checkAccess(request, env)
+    if (status !== 200) {
+      const error = status === 503 ? 'El acceso web aún no está configurado.' :
+        status === 403 ? 'Este correo no está autorizado.' : 'Inicia sesión con Cloudflare Access.'
+      return Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } })
+    }
+
     if (new URL(request.url).pathname.startsWith('/api/')) {
       return env.DATABASE.getByName('association').fetch(request)
     }
-    return env.ASSETS.fetch(request)
+    const response = new Response(await env.ASSETS.fetch(request))
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
   }
 }

@@ -30,4 +30,8 @@ La base de datos local se crea en `data/parque.sqlite`. Cierra el servidor antes
 
 El Worker `sistema-asocia-parque` sirve el mismo panel y guarda sus registros en un Durable Object con SQLite. Para probarlo localmente ejecuta `npx wrangler dev`. Para subirlo de forma privada ejecuta `npx wrangler deploy` con la configuración incluida, que deshabilita `workers.dev` y las URL de vista previa y deja las rutas vacías.
 
-La base de Cloudflare comienza vacía. La base SQLite del equipo y los datos de demostración permanecen en el equipo. Antes de agregar un dominio, configura Cloudflare Access para proteger todo el sitio, incluidas las rutas `/api/*`, con PIN por correo y una política de correos autorizados.
+La base de Cloudflare comienza vacía. La base SQLite del equipo y los datos de demostración permanecen en el equipo.
+
+Para el acceso web, crea en Cloudflare Zero Trust una aplicación de Access que cubra todo el hostname del Worker. Habilita únicamente **One-time PIN** y crea una política **Allow** con los correos exactos autorizados. El Worker valida la firma, el emisor y la audiencia del JWT de Access y exige que el correo también figure en `ACCESS_EMAILS`.
+
+Configura `ACCESS_ISSUER` con el origen HTTPS del equipo de Zero Trust y `ACCESS_AUD` con la etiqueta de audiencia de esa aplicación. Carga `ACCESS_EMAILS` como secreto de Wrangler, con correos separados por comas. Con la configuración incompleta, el Worker bloquea la interfaz y la API. Mantén deshabilitadas las URL de vista previa y cualquier ruta que no esté cubierta por Access.
