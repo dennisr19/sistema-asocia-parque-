@@ -28,7 +28,7 @@ La base de datos local se crea en `data/parque.sqlite`. Cierra el servidor antes
 
 ## Cloudflare
 
-El Worker `sistema-asocia-parque` sirve el mismo panel y guarda sus registros en un Durable Object con SQLite. Para probarlo localmente ejecuta `npx wrangler dev`. Para subirlo de forma privada ejecuta `npx wrangler deploy` con la configuración incluida, que deshabilita `workers.dev` y las URL de vista previa y deja las rutas vacías.
+El Worker `sistema-asocia-parque` sirve el mismo panel y guarda sus registros en un Durable Object con SQLite. La dirección temporal de `workers.dev` está protegida por Cloudflare Access. La configuración deshabilita las URL de vista previa y mantiene vacías las rutas de dominios personalizados.
 
 La base de Cloudflare comienza vacía. La base SQLite del equipo y los datos de demostración permanecen en el equipo.
 

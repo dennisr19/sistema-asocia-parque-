@@ -2,9 +2,13 @@
   "name": "sistema-asocia-parque",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-10",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "routes": [],
+  "vars": {
+    "ACCESS_ISSUER": "https://sweet-cell-1a6b.cloudflareaccess.com",
+    "ACCESS_AUD": "ea195ddc6a12d892e955a65cbbc16aa2294cbceb7bb450cac04c6ffecb7e0564"
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
