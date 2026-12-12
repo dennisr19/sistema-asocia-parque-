@@ -9,19 +9,45 @@
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 246px minmax(0, 1fr) }
-.sidebar { background: #14382d; color: #f4f9f5; padding: 33px 18px; border-right: 1px solid #204639 }
-.brand { display: flex; align-items: center; gap: 11px; font-weight: 650; line-height: 1.25; color: inherit; text-decoration: none; padding: 0 9px 30px }
-.brand-mark { display: grid; place-items: center; width: 43px; height: 43px; flex: 0 0 43px; border: 1px solid #749787; border-radius: 9px; color: #d8efdc; font: 700 16px Georgia, serif }
-.sidebar nav { display: grid; gap: 6px; border-top: 1px solid #36594b; padding-top: 23px }
-.sidebar nav a { color: #d5e4db; text-decoration: none; border-left: 3px solid transparent; font-weight: 600; border-radius: 6px; padding: .8rem .9rem }
+.sidebar { position: sticky; top: 0; height: 100dvh; overflow-y: auto; background: linear-gradient(160deg, #153b32, #0d2925 72%); color: #f4f9f5; padding: 30px 18px; border-right: 1px solid #305649 }
+.brand { display: flex; align-items: center; gap: 12px; font: 700 1.04rem/1.23 Georgia, serif; color: inherit; text-decoration: none; padding: 2px 8px 26px }
+.brand-mark { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border: 1px solid #b8cba7; border-radius: 12px; color: #eaf0d7; background: #2e5447; font: 700 17px Georgia, serif }
+.sidebar nav { display: grid; gap: 7px; border-top: 1px solid #36594b; padding-top: 19px }
+.sidebar nav a { display: flex; align-items: center; gap: 11px; color: #d5e4db; text-decoration: none; border: 1px solid transparent; font-weight: 650; border-radius: 9px; padding: .55rem .72rem }
 .sidebar nav a:hover { background: #224b3d }
-.sidebar nav a[aria-current] { background: #285344; color: white; border-left-color: #9ad7a9 }
+.sidebar nav a[aria-current] { background: #2d5347; color: white; border-color: #56786a; box-shadow: inset 3px 0 #cddcae }
+.nav-icon { display: grid; place-items: center; flex: 0 0 31px; height: 31px; border-radius: 7px; background: #ffffff10; color: #dbe8d6; font: 700 1.1rem/1 "Segoe UI Symbol", sans-serif }
+[aria-current] > .nav-icon { background: #dfe8c7; color: #254437 }
 main { width: 100%; max-width: 1580px; margin: 0 auto; padding: 39px clamp(18px, 4vw, 57px) 48px }
 .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding-bottom: 27px; border-bottom: 1px solid var(--line) }
 .eyebrow { font-size: .76rem; letter-spacing: .11em; text-transform: uppercase; font-weight: 750; color: var(--green); margin: 0 0 3px }
 h1 { font: 700 clamp(2rem, 4vw, 3rem)/1.13 Georgia, serif; letter-spacing: -.04em; margin: 0 }
 h2 { font-size: 1.15rem; line-height: 1.3; margin: 0 }
 .page-header p:last-child, .section-title p { color: var(--muted); margin: .4rem 0 0 }
+body[data-page="reportes"] .page-header, body[data-page="guias"] .page-header {
+  min-height: clamp(180px, 22vw, 248px);
+  border: 0;
+  border-radius: 15px;
+  padding: clamp(22px, 3.7vw, 46px);
+  align-items: flex-end;
+  color: #fff;
+  background: linear-gradient(90deg, #10302afc 4%, #10302ad9 35%, #10302a0d 86%),
+    var(--section-photo) var(--section-position) / cover no-repeat #173c31;
+  box-shadow: 0 8px 22px #193b2c20;
+}
+body[data-page="reportes"] { --section-photo: url('/reportes-manuel-antonio.jpg'); --section-position: center 49% }
+body[data-page="guias"] {
+  --section-photo: url('/guias-manuel-antonio.jpg');
+  --section-position: center 52%;
+  background: linear-gradient(155deg, #e1ebe1, #f3f5f2 55%);
+}
+body[data-page="reportes"] .eyebrow, body[data-page="guias"] .eyebrow { color: #dae8c9 }
+body[data-page="reportes"] #page-description, body[data-page="guias"] #page-description { color: #f3f8ef }
+.guide-directory { margin-top: 20px; border-radius: 12px }
+.guide-directory .section-title, .guide-directory .filters { background: #fcfdfb }
+.guide-directory #guide-search { width: min(20rem, 100%) }
+.guide-name { display: flex; align-items: center; gap: 9px }
+.guide-initials { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%; background: #e6eee1; color: #285243; font-size: .76rem; font-weight: 750 }
 .period { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin: 20px 0; padding: 13px 16px; border: 1px solid var(--line); background: #fafbf9; border-radius: 8px }
 .period label { font-weight: 700 }
 button, input, select { font: inherit; border-radius: 6px; padding: .52rem .74rem }
@@ -71,10 +97,13 @@ dialog::backdrop { background: #09241db0 }
 @media (max-width: 900px) { body { grid-template-columns: 190px minmax(0, 1fr) } .overview { grid-template-columns: 1fr } }
 @media (max-width: 650px) {
   body { display: block }
-  .sidebar { padding: 13px 16px }
+  .sidebar { position: static; height: auto; padding: 13px 16px }
   .brand { padding: 0 0 12px }
   .sidebar nav { display: flex; flex-wrap: wrap; padding-top: 9px; gap: 3px }
   .sidebar nav a { padding: .45rem .55rem }
+  body[data-page="reportes"] .page-header, body[data-page="guias"] .page-header {
+    background-image: linear-gradient(90deg, #10302af2, #10302a96), var(--section-photo);
+  }
   main { padding-top: 23px }
   .section-title { padding: 14px }
   .filters { padding: 0 14px 12px }

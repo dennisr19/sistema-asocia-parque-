@@ -11,10 +11,10 @@
 <aside class="sidebar">
   <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">AP</span><span>Asociación del<br>Parque Nacional</span></a>
   <nav aria-label="Navegación principal">
-    <a href="#inicio">Operación diaria</a>
-    <a href="#reservas">Reservas</a>
-    <a href="#guias">Guías</a>
-    <a href="#reportes">Reportes</a>
+    <a href="#inicio"><span class="nav-icon" aria-hidden="true">◫</span>Operación diaria</a>
+    <a href="#reservas"><span class="nav-icon" aria-hidden="true">▤</span>Reservas</a>
+    <a href="#guias"><span class="nav-icon" aria-hidden="true">◎</span>Guías</a>
+    <a href="#reportes"><span class="nav-icon" aria-hidden="true">▥</span>Reportes</a>
   </nav>
 </aside>
 <main>
@@ -54,7 +54,7 @@
   </section>
 
   <section id="view-guias" class="view" hidden>
-    <section class="panel">
+    <section class="panel guide-directory">
       <div class="section-title"><div><h2>Directorio</h2><p>Busca un guía, consulta su historial o asígnale un grupo.</p></div><button id="new-guide">Nuevo guía</button></div>
       <div class="filters"><label>Buscar guía <input id="guide-search" type="search" placeholder="Nombre o código"></label></div>
       <div class="scroll"><table><thead><tr><th>Guía</th><th>Código interno</th><th>Contacto</th><th>Acciones</th></tr></thead><tbody id="directory"></tbody></table></div>

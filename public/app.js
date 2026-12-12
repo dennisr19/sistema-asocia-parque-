@@ -378,6 +378,7 @@ function route() {
   $('page-description').textContent = pages[current][1]
   $('page-description').hidden = !pages[current][1]
   $('page-header').classList.toggle('park-header', current === 'inicio')
+  document.body.dataset.page = current
   $('hero-date').hidden = current !== 'inicio'
   updateGreeting()
   $('period').hidden = current === 'guias' || current === 'inicio'
@@ -577,7 +578,7 @@ function renderDirectory() {
   const query = $('guide-search').value.trim().toLocaleLowerCase('es')
   $('directory').innerHTML = report.guides.filter(guide =>
     `${guide.name} ${guide.code}`.toLocaleLowerCase('es').includes(query)).map(guide =>
-    `<tr><td><strong>${esc(guide.name)}</strong></td><td>${esc(guide.code || '—')}</td>
+    `<tr><td><span class="guide-name"><span class="guide-initials" aria-hidden="true">${esc(guide.name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('es'))}</span><strong>${esc(guide.name)}</strong></span></td><td>${esc(guide.code || '—')}</td>
     <td>${[guide.phone,guide.email].filter(Boolean).map(esc).join('<br>') || '—'}</td>
     <td><button data-guide="${guide.id}" data-task="assign">Asignar grupo</button>
     <button class="secondary" data-guide="${guide.id}" data-task="history">Ficha e historial</button>

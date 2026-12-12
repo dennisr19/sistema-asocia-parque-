@@ -24,7 +24,9 @@ const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
-  ['/manuel-antonio.jpg', ['manuel-antonio.jpg', 'image/jpeg']]
+  ['/manuel-antonio.jpg', ['manuel-antonio.jpg', 'image/jpeg']],
+  ['/reportes-manuel-antonio.jpg', ['reportes-manuel-antonio.jpg', 'image/jpeg']],
+  ['/guias-manuel-antonio.jpg', ['guias-manuel-antonio.jpg', 'image/jpeg']]
 ])
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1')
